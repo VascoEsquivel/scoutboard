@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d11">
+<meta name="description" content="NBA matchups, defensive rankings and per-position scouting.">
+<title>Scoutboard • NBA matchup center</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="bar">
+ <div class="wrap top">
+  <a class="brand" href="#" aria-label="Scoutboard home">
+   <svg width="40" height="40" viewBox="0 0 44 44" aria-hidden="true"><defs><clipPath id="disk"><circle cx="22" cy="22" r="20.4"/></clipPath></defs><g clip-path="url(#disk)" transform="rotate(-33 22 22)"><circle cx="22" cy="22" r="20.4" fill="#ff7139"/><g stroke="#0d0f13" stroke-width="2.8" fill="none"><path d="M22 0v44M0 22h44M7 4c14 9 14 27 0 36M37 4C23 13 23 31 37 40"/></g></g></svg>
+   <span>Scoutboard</span>
+  </a>
+  <nav aria-label="Main navigation">
+   <button data-scope="slate"><i data-icon="grid"></i>Matchups</button>
+   <button data-scope="league"><i data-icon="list"></i>All teams</button>
+   <button data-scope="saved"><i data-icon="star"></i>Watchlist <span id="count" hidden></span></button>
+  </nav>
+  <div class="actions"><span id="season"></span>
+   <button id="notes" class="soft" title="Data and methodology" aria-label="Data and methodology"><i data-icon="help"></i><span>Guide</span></button>
+   <button id="export" class="plain" title="Export filtered table as CSV" aria-label="Export filtered table as CSV"><i data-icon="download"></i><span>Export</span></button>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <section class="intro">
+  <div><h1 id="heading">Daily matchups</h1><div class="facts" id="facts"></div></div>
+  <div class="calendar" id="calendar">
+   <button data-date-step="-1" aria-label="Previous day"><i data-icon="prev"></i></button>
+   <div class="datefield"><i data-icon="calendar"></i><select id="date" aria-label="Game date"></select><i data-icon="chev"></i></div>
+   <button data-date-step="1" aria-label="Next day"><i data-icon="next"></i></button>
+  </div>
+ </section>
+ <section class="filters" aria-label="Matchup filters">
+  <div id="positions" role="group" class="choices" aria-label="Opponent position"></div>
+  <div class="filterend">
+   <div class="field" id="gamefield"><i data-icon="filter"></i><select aria-label="Choose a game" id="game"></select><i data-icon="chev"></i></div>
+   <div class="field" id="attackfield" hidden><i data-icon="duel"></i><select aria-label="Choose an offense to compare" id="attack"></select><i data-icon="chev"></i></div>
+   <div id="windows" class="choices" role="group" aria-label="Sample window"></div>
+  </div>
+ </section>
+ <div id="callout" hidden></div>
+ <section id="insights" aria-label="Recommended matchups"></section>
+ <section id="board" aria-label="NBA defense rankings">
+  <div class="tools">
+   <div class="tabs" id="tabs" role="group" aria-label="Choose a stat category"></div>
+   <div class="toolend">
+    <div id="find"><i data-icon="search"></i><input type="search" placeholder="Find defense" aria-label="Find a defensive team" id="search" autocomplete="off" spellcheck="false"></div>
+    <div class="choices" id="display" aria-label="Change metric display" role="group"><button data-mode="value" title="Show values">Stats</button><button data-mode="rank" title="Show league ranks">Ranks</button></div>
+   </div>
+  </div>
+  <div class="keyline">
+   <span id="explain"></span>
+   <button class="key" data-help>Fewer <b></b><b></b><b></b><b></b><b></b> More allowed <i data-icon="help"></i></button>
+  </div>
+  <div id="tableBox" tabindex="0" aria-label="Defenses. Sort by a column or choose a stat for details."></div>
+  <div id="footnotes"></div>
+ </section>
+ <section class="blank" id="empty" hidden></section>
+ <footer><span id="edition"></span><button data-help>Sources &amp; ranking guide <i data-icon="help"></i></button></footer>
+</main>
+<div id="live" class="sr" aria-live="polite" role="status"></div>
+<div id="toast" hidden></div>
+<dialog id="profile" aria-labelledby="profileTitle">
+ <div id="drawerInner"></div>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle"><div id="guideContent"></div></dialog>
+<noscript>Open Scoutboard in a browser with JavaScript enabled to use the filters and rankings.</noscript>
+<script id="payload" type="application/json">/*PAYLOAD*/</script>
+<script id="logos" type="application/json">/*LOGOS*/</script>
+<script>/*ENGINE*/
+/*APP*/</script>
+</body></html>

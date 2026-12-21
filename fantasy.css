@@ -1,0 +1,168 @@
+/* Fantasy calendar */
+#fantasy{--pad:clamp(16px,1.7vw,26px);--dim:#a8b1c2;--hair:#292f39}
+#fantasy :is(.fy-actions,.fy-controls,.fy-key,.fy-key>div,.fy-stream,.fy-overview,.fy-totals,.fy-bar,.fy-name,.fy-pitch,.fy-privacy,.fy-cutoff,.fy-more,.fy-actions .solid){display:flex;align-items:center;gap:12px}
+#fantasy :is(.fy-controls,.fy-stream,.fy-overview,.fy-bar,.fy-key){justify-content:space-between}
+#fantasy .fy-controls{flex-wrap:wrap}
+#fantasy .fy-controls b{display:none}
+#fantasy .fy-controls .choices:first-child button[aria-pressed=true]{color:var(--hot);background:#392820}
+#fantasy .fy-panel{border:1px solid var(--edge);border-radius:16px;background:var(--panel);margin-top:18px;overflow:hidden}
+#fantasy h2{font-size:1.32rem;line-height:1.25}
+#fantasy p{font-size:.855rem;color:var(--dim);line-height:1.55}
+#fantasy .fy-cutoff{padding:12px 4px 0;color:#ecc88a;gap:8px}
+#fantasy .fy-empty{position:relative;padding:clamp(22px,2.1vw,33px);background:linear-gradient(105deg,#171a20 35%,#221e21 68%,#492b21);overflow:hidden}
+#fantasy .fy-court{position:absolute;right:1%;top:50%;width:48%;transform:translateY(-50%);color:#ff985c;opacity:.68;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000 42%,#000)}
+#fantasy .fy-empty>div{max-width:min(56%,530px);position:relative}
+#fantasy .fy-label{font-size:.71rem;text-transform:uppercase;letter-spacing:.14em;color:var(--hot);font-weight:740}
+#fantasy .fy-empty h2{font-size:clamp(1.5rem,2.25vw,2rem);letter-spacing:-.045em;margin:4px 0 6px}
+#fantasy .fy-empty p{font-size:.94rem;color:#c6ccd7}
+#fantasy .fy-empty .fy-actions{margin:19px 0 12px;justify-content:flex-end;flex-direction:row-reverse}
+#fantasy .fy-actions .solid{gap:7px;padding:0 14px}
+#fantasy .solid>span{font:500 1.3rem/1 var(--text)}
+#fantasy .fy-privacy{font-size:.775rem;gap:5px;color:var(--dim)}
+#fantasy .fy-privacy svg{width:14px;height:14px}
+#fantasy .fy-overview,#fantasy .fy-stream{padding:var(--pad)}
+#fantasy .fy-overview .fy-privacy,#fantasy .fy-stream p{margin-top:6px}
+#fantasy .fy-stream p{max-width:610px}
+#fantasy .fy-overview{background:linear-gradient(118deg,#20252d,#171a21 58%,#201e23)}
+#fantasy .fy-totals{gap:0}
+#fantasy .fy-totals>div{font-size:.75rem;color:var(--dim);padding:0 clamp(12px,1.55vw,22px);border-left:1px solid #333843;white-space:nowrap}
+#fantasy .fy-totals b{display:block;font-weight:650;font-size:1.45rem;color:var(--ink);line-height:1.2;letter-spacing:-.035em}
+#fantasy .fy-totals>div:nth-child(3) b{color:var(--hot)}
+#fantasy .fy-totals>div:nth-child(4) b{color:var(--mint)}
+#fantasy .fy-count{display:inline-block;font-size:.775rem;font-weight:650;vertical-align:3px;background:#292f3a;color:#cbd2e0;padding:3px 7px;border-radius:6px;letter-spacing:0;margin-left:4px}
+#fantasy .fy-key{padding:10px var(--pad);border-top:1px solid var(--hair);font-size:.8rem;color:var(--dim);flex-wrap:wrap;gap:5px}
+#fantasy .fy-key>div{gap:17px}
+#fantasy .fy-key .tier{font-size:.78rem}
+#fantasy .fy-method{margin-top:14px}
+#fantasy .fy-priority{display:flex;gap:10px;align-items:center;overflow-wrap:anywhere;padding:12px var(--pad);color:#c9d0db;background:#1f2026;border-top:1px solid var(--hair)}
+#fantasy .fy-priority b{color:var(--ink)}
+#fantasy .fy-priority svg{color:var(--hot)}
+#fantasy .fy-explain,#fantasy .fy-nopicks{padding:14px var(--pad);border-top:1px solid var(--hair);font-size:.82rem}
+#fantasy .fy-nopicks{color:var(--dim);text-align:center}
+#fantasy .fy-grid{display:grid;grid-template-columns:minmax(165px,1.4fr) 34px minmax(0,5fr) minmax(148px,1fr);align-items:center;gap:12px;padding:10px var(--pad);border-top:1px solid var(--hair)}
+#fantasy .fy-columns{background:#191d24;color:var(--dim);font-size:.73rem;letter-spacing:.036em;font-weight:600;text-transform:uppercase}
+#fantasy .fy-columns>span:nth-child(2){text-align:center}
+#fantasy .fy-columns b{font-weight:inherit}
+#fantasy .fy-entry:hover{background:#191d24}
+#fantasy .fy-name{min-width:0;text-align:left;gap:10px;border-radius:6px}
+#fantasy .fy-name .crest{width:37px;height:37px}
+#fantasy .fy-name>span{min-width:0}
+#fantasy .fy-name b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.905rem}
+#fantasy .fy-name em{font-size:.71rem;letter-spacing:0;color:#c7cedb;font-style:normal;border:1px solid #444a55;padding:1px 4px;border-radius:4px;margin-left:3px}
+#fantasy .fy-name small{display:block;color:var(--dim);font-size:.76rem;margin-top:2px}
+#fantasy .fy-name:hover small{color:var(--hot)}
+#fantasy .fy-gp{text-align:center;font-size:1.08rem;font-weight:630}
+#fantasy .fy-gp small{display:none}
+#fantasy .fy-days{display:grid;grid-template-columns:repeat(var(--days),minmax(0,1fr));gap:5px;text-align:center}
+#fantasy .fy-game,#fantasy .fy-off{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;min-height:53px;border-radius:7px;line-height:1.28}
+#fantasy .fy-off{color:#48515f;background:#11141a}
+#fantasy .fy-game{background:color-mix(in srgb,currentColor 9%,#14171d);border:1px solid color-mix(in srgb,currentColor 18%,transparent);white-space:nowrap;font-size:.78rem}
+#fantasy .fy-game b{font-size:.8rem;position:relative}
+#fantasy .fy-game sup{position:absolute;top:0;font-weight:500}
+#fantasy .fy-game span{font-size:.755rem;letter-spacing:-.015em}
+#fantasy .fy-game small{font:inherit}
+#fantasy .fy-game i{display:inline;font-style:normal;vertical-align:baseline}
+#fantasy .fy-game em{font-style:normal}
+#fantasy .fy-game.target{background:#38241d;border-color:#69402b;color:#ffa475}
+#fantasy .fy-game:hover{border-color:currentColor}
+#fantasy .fy-strong,#fantasy .fy-none{text-align:left;line-height:1.45;font-size:.76rem;color:var(--mid);padding-left:7px}
+#fantasy .fy-strong:hover{color:#fff}
+#fantasy .fy-strong>span{display:block;white-space:nowrap}
+#fantasy .fy-strong .tier{display:flex;font-size:.78rem}
+#fantasy .fy-strong strong{margin-left:4px}
+#fantasy .fy-more{justify-content:center;border-top:1px solid var(--hair);width:100%;padding:13px;color:var(--hot);font-size:.84rem}
+#fantasy .fy-more:hover{background:var(--raised)}
+#fantasy dialog{width:min(500px,94vw)}
+#fantasy .fy-form{padding:var(--pad)}
+#fantasy .fy-bar{margin-bottom:18px}
+#fantasy .fy-bar:last-child{margin:21px 0 0}
+#fantasy .fy-pitch{padding:16px;margin-bottom:14px;border-radius:10px;background:linear-gradient(110deg,color-mix(in srgb,var(--team) 24%,var(--panel)),var(--raised))}
+#fantasy .fy-pitch .crest{width:52px;height:52px}
+#fantasy .fy-pitch h3{overflow-wrap:anywhere}
+#fantasy .fy-pitch>div{min-width:0}
+#fantasy .fy-pitch p{color:#cdd3dd}
+#fantasy .fy-splits{font-size:.84rem;margin:15px -5px}
+#fantasy .fy-splits>div{display:grid;grid-template-columns:.75fr 1fr .7fr .86fr 1.08fr 1.15fr;align-items:center;text-align:right;gap:5px;padding:10px 5px;border-top:1px solid var(--hair)}
+#fantasy .fy-splits>div:first-child{font-size:.76rem;font-weight:600;color:var(--dim);border-top:0}
+#fantasy .fy-splits>div>:first-child{text-align:left}
+#fantasy .fy-splits .tier{justify-self:end;font-size:.78rem}
+#fantasy .fy-splits .fy-on{background:#32251f;border-radius:6px}
+#fantasy .fy-splits .fy-on b{color:var(--hot)}
+#fantasy .fy-pair{display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr);gap:10px;margin-bottom:12px}
+#fantasy label{display:block;color:#cbd3df;font-size:.84rem;font-weight:600;margin-top:15px}
+#fantasy input,#fantasy textarea,#fantasy select{width:100%;display:block;border-radius:8px;background:#0f1217;border:1px solid #383e49;font:400 1rem/1.4 var(--text);padding:10px;height:auto;color:var(--ink);margin-top:6px}
+#fantasy select{appearance:auto}
+#fantasy textarea{resize:vertical;margin-bottom:12px}
+#fantasy [role=alert]{color:#ffa991;font-size:.85rem;margin-top:12px;white-space:pre-wrap}
+#fantasy .fy-danger{color:#ff9685;font-size:.86rem}
+@media(max-width:1100px){
+ #fantasy .fy-grid{grid-template-columns:161px 22px minmax(0,5fr) 126px;gap:6px}
+ #fantasy .fy-name .crest{width:30px;height:30px}
+ #fantasy .fy-name{gap:6px}
+ #fantasy .fy-name b{font-size:.8rem}
+ #fantasy .fy-days{gap:3px}
+ #fantasy .fy-overview{flex-wrap:wrap}
+ #fantasy .fy-totals{order:3;width:100%;justify-content:flex-start;gap:0;margin-top:5px}
+ #fantasy .fy-totals>div{min-width:19%}
+ #fantasy .fy-totals>div:first-child{border:0;padding-left:0}
+ #fantasy .fy-game b,#fantasy .fy-game span{font-size:.73rem}
+}
+@media(max-width:960px){
+ #fantasy .fy-controls b{display:inline;font-weight:600}
+ #fantasy .fy-controls button span{display:none}
+ #fantasy .fy-grid{grid-template-columns:minmax(0,1fr) auto auto;gap:7px 14px}
+ #fantasy .fy-grid .fy-days{grid-row:2;grid-column:1/-1}
+ #fantasy .fy-columns{display:none}
+ #fantasy .fy-gp{font-size:.88rem}
+ #fantasy .fy-gp small{display:inline}
+ #fantasy .fy-entry{padding:14px var(--pad);gap:12px}
+ #fantasy .fy-game,#fantasy .fy-off{gap:1px;min-height:61px}
+ #fantasy .fy-game:before,#fantasy .fy-off:before{content:attr(data-day);font-size:.69rem;letter-spacing:.01em;color:var(--dim);margin-bottom:3px}
+ #fantasy .fy-off{font-size:.78rem}
+ #fantasy .fy-name b{font-size:.91rem}
+ #fantasy .fy-strong{text-align:right}
+ #fantasy .fy-strong .tier{justify-content:flex-end}
+ #fantasy .fy-stream{align-items:flex-start;flex-direction:column}
+ #fantasy .fy-empty>div{max-width:70%}
+ #fantasy .fy-court{right:-12%;width:62%;opacity:.5}
+}
+@media(max-width:640px){
+ #fantasy{--pad:14px}
+ #fantasy .fy-controls{gap:8px}
+ #fantasy .choices{width:100%;justify-content:space-between}
+ #fantasy .choices button{min-width:0;flex:1;padding:0 6px;font-size:.8rem}
+ #fantasy .fy-panel{margin-top:12px}
+ #fantasy .fy-controls .choices:last-child{height:36px}
+ #fantasy .fy-empty{padding:17px}
+ #fantasy .fy-empty>div{max-width:100%}
+ #fantasy .fy-court{opacity:.15;width:96%}
+ #fantasy .fy-empty p{font-size:.86rem}
+ #fantasy .fy-actions{gap:8px}
+ #fantasy .fy-actions :is(.solid,.plain){font-size:.82rem;padding-inline:11px;height:39px}
+ #fantasy .fy-overview{gap:14px}
+ #fantasy .fy-totals{justify-content:space-between}
+ #fantasy .fy-totals>div{padding:0 9px;font-size:.68rem}
+ #fantasy .fy-totals>div:last-child{padding-right:0}
+ #fantasy .fy-key>div{gap:10px;flex-wrap:wrap}
+ #fantasy .fy-key .tier{font-size:.71rem}
+ #fantasy .fy-key{font-size:.74rem}
+ #fantasy .fy-entry{gap:8px;padding:11px 9px}
+ #fantasy .fy-name b{font-size:.825rem}
+ #fantasy .fy-name em{font-size:.64rem;padding:0 2px}
+ #fantasy .fy-name small,#fantasy .fy-strong,#fantasy .fy-strong .tier,#fantasy .fy-gp{font-size:.715rem}
+ #fantasy .fy-strong{padding-left:0}
+ #fantasy .fy-days{gap:2px}
+ #fantasy .fy-game,#fantasy .fy-off{border-radius:5px;min-height:64px}
+ #fantasy .fy-game b,#fantasy .fy-game span{font-size:.72rem}
+ #fantasy .fy-splits>div{font-size:.73rem;gap:3px}
+ #fantasy .fy-splits .tier{font-size:.69rem}
+ #fantasy .fy-splits .tier:before{display:none}
+}
+@media(max-width:520px){
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game :is(small,i){display:none}
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game em{display:block}
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game b{font-size:.681rem}
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game span{font-size:.68rem}
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game sup{position:static;line-height:0}
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game:before,#fantasy .fy-days:has(>:nth-child(5)) .fy-off:before{font-size:.65rem}
+}

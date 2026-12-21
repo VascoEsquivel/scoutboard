@@ -1,0 +1,321 @@
+/* Final screen styles. Keep the same type scale and number alignment across views. */
+@media screen {
+ :root {
+  --mid:#c0c8d4;
+  --quiet:#a7b1c2;
+  --edge:#303640;
+  --score:"Segoe UI Variable Display",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+ }
+ .brand {font-weight:850;letter-spacing:-.055em}
+ .brand svg {flex:none}
+ .intro h1 {font-weight:765;letter-spacing:-.048em}
+ .facts {color:var(--mid)}
+ .facts i,#explain i {background:#778294;flex:none}
+ .calendar,.choices,.field {border-color:#353c47}
+ .calendar button:hover:not(:disabled) {color:var(--hot)}
+ .field,.calendar,.choices,.filterend,.toolend,.tabs {min-width:0}
+ .feature,.sides,#board,#fantasy .fy-panel {box-shadow:0 3px 12px #04050721}
+ .feature {border-color:color-mix(in srgb,var(--club) 22%,#383e48)}
+ .feature h2 {font-weight:795;letter-spacing:-.047em}
+ .feature p {color:#ced5df;line-height:1.45}
+ .feature .eyebrow,#fantasy .fy-label {font-weight:760;letter-spacing:.085em}
+ .matchtxt {color:#c8cfdb}
+ .scheme {opacity:.2}
+ .statline {align-items:stretch;gap:0}
+ .statline>div {border-color:#ffffff26}
+ .statline strong,.huge,.minigap,.lead-num b,#fantasy .fy-totals b {
+  font-family:var(--score);
+  font-weight:745;
+  font-variant-numeric:lining-nums tabular-nums;
+  letter-spacing:-.035em;
+ }
+ .statline strong {display:block;font-size:clamp(1.5rem,2.02vw,1.95rem)}
+ .statline small,.minigap small {font-weight:500;color:#bac4d2}
+ .minigap {font-size:clamp(1.05rem,1.4vw,1.25rem)}
+ .secdata b,.counter b {font-weight:710}
+ .secdata small,.counter small {color:#bbc4d3}
+ .secdata em {color:#bdc5d4}
+ .inspect {font-weight:600}
+ .sides .secondary,.sides .counter {min-width:0}
+ #empty {margin-top:18px}
+ #callout {color:var(--mid)}
+
+ /* Position, team, allowance and difference keep a common baseline across all five cards. */
+ .lead-bar h2 {font-size:1.19rem;font-weight:720}
+ .lead-bar h2 span {color:#c4cbd7}
+ .lead-toggle button {height:30px;font-size:.84rem}
+ .lead-toggle button[aria-pressed=true] {background:#43291e;color:#ffb084;box-shadow:inset 0 0 0 1px #865033}
+ .lead-link {font-weight:635}
+ .lead-item,.lead-na {
+  min-width:0;
+  background:color-mix(in srgb,var(--club,#394050) 6%,#161a21);
+  border-color:color-mix(in srgb,var(--club,#394050) 10%,#333a45);
+ }
+ .lead-item {row-gap:10px}
+ .lead-side b {letter-spacing:.005em;font-weight:730}
+ .lead-side em {
+  color:#e0e6ef;
+  font-weight:710;
+  font-style:normal;
+  background:#ffffff0a;
+  border-color:#ffffff26;
+ }
+ .lead-side .crest {filter:drop-shadow(0 2px 3px #08090e50)}
+ .lead-num b {font-size:1.48rem;line-height:1}
+ .lead-num small {font-size:.725rem;font-weight:630;color:var(--mid)}
+ .lead-note {color:#b6c0ce;line-height:1.3}
+ .lead-note strong {font-weight:720;font-size:.87rem}
+ .lead-note strong:after {color:var(--quiet)}
+ .lead-note span,.lead-note strong {white-space:nowrap}
+ .lead-na {display:flex;justify-content:center;color:var(--quiet);font-size:.78rem;text-align:center}
+
+ /* Keep the heat map readable when the sticky column covers part of a scrolled row. */
+ #tableBox,.smallscroll {overscroll-behavior-inline:contain}
+ .bigtable .sticky {box-shadow:4px 0 8px -5px #030508aa}
+ .bigtable thead th {color:#c2cbd9}
+ .bigtable thead th.sorted {color:#ffad7f;box-shadow:inset 0 -2px var(--orange)}
+ .bigtable .cell b,.rolegrid .cell b {font-weight:670}
+ .bigtable .cell small {font-weight:515}
+ .bigtable .cell.selected {box-shadow:inset 1px 0 #ffb78b57,inset -1px 0 #ffb78b57}
+ .teamline b {font-weight:660}
+ .teamline small,.rec small {color:#b2bdcc}
+ .teamline .crest,.teamhero .crest,#fantasy .crest {flex:none}
+ .pin:not(.chosen):not(:hover) {color:#8490a3}
+ .heat1 {--num:#ffb487;--sub:#ffac80}
+ .heat2 {--sub:#ecaa87}
+ .heat3 {--sub:#adb9cb}
+ .heat4 {--sub:#90c9b9}
+ .heat5 {--sub:#7ad7bc}
+ .rolegrid th:first-child {position:sticky;left:0;z-index:1}
+ .role-delta .delta-mean {color:#bbc5d4}
+ .role-delta[aria-pressed=true] {background:#ffffff0c;box-shadow:inset 0 0 0 1px #ffffff30}
+ .role-delta[aria-pressed=true] b {color:var(--hot)}
+ .pos-compare .micro,.bars+.micro {color:#afb9c9}
+ .analysis h3 {font-weight:685}
+ .drawerbar .x,#fantasy .fy-bar .x {flex:none;width:36px;height:36px}
+ .pad {padding-bottom:max(36px,env(safe-area-inset-bottom))}
+
+ /* Keep roster controls independent of the icon-only buttons in the masthead. */
+ #fantasy {--dim:#b1bbcc;--hair:#2d333e}
+ #fantasy .fy-actions :is(.plain,.solid),#fantasy .fy-bar :is(.plain,.soft,.solid) {
+  width:auto;
+  min-height:40px;
+  padding-inline:14px;
+ }
+ #fantasy .fy-actions {flex:none}
+ #fantasy .fy-bar {flex-wrap:wrap}
+ #fantasy .fy-bar h2 {flex:1;min-width:0}
+ #fantasy .fy-bar .soft {padding-inline:4px}
+ #fantasy .fy-danger {min-height:40px}
+ #fantasy .fy-panel h2 {font-weight:730;letter-spacing:-.035em}
+ #fantasy .fy-empty h2 {font-weight:785;letter-spacing:-.045em}
+ #fantasy .fy-empty p {max-width:49ch;text-wrap:pretty;color:#cdd4df}
+ #fantasy .fy-empty .fy-actions {margin-top:20px}
+ #fantasy .fy-totals b {font-size:1.58rem;margin-bottom:2px}
+ #fantasy .fy-name b {line-height:1.4}
+ #fantasy .fy-name small {font-weight:500}
+ #fantasy .fy-name[data-f=pick] small {color:var(--hot)}
+ #fantasy .fy-priority {background:#211f20;color:#d3d8e2}
+ #fantasy .fy-strong>span:not(.tier) b {color:#e5eaf1}
+ #fantasy .fy-columns {color:#bdc7d6}
+ #fantasy .fy-game {gap:3px}
+ #fantasy .fy-game b {line-height:1.25;font-weight:720}
+ #fantasy .fy-game small {font-weight:500}
+ #fantasy .fy-game span {font-weight:560}
+ #fantasy .fy-off {color:#778190}
+ #fantasy .fy-splits>div:not(:first-child) {font-variant-numeric:tabular-nums}
+ #fantasy .fy-splits .fy-on {box-shadow:inset 2px 0 var(--orange)}
+ #fantasy .fy-splits .fy-on b:first-child {padding-left:3px}
+ #fantasy .fy-pitch h3 {line-height:1.25;margin-bottom:4px}
+ #fantasy .fy-method {max-width:112ch}
+ #fantasy [role=alert] {overflow-wrap:anywhere}
+}
+
+@media screen and (hover:hover) {
+ .lead-item:hover {
+  border-color:color-mix(in srgb,var(--club) 23%,#8e99a9);
+  background:color-mix(in srgb,var(--club) 10%,#202630);
+  box-shadow:0 3px 8px #0003;
+ }
+ .lead-link svg {transition:transform .16s ease-out}
+ .lead-link:hover svg {transform:translateX(2px)}
+}
+
+@media screen and (min-width:1161px) {
+ .feature {padding-block:25px}
+ .feature h2 {font-size:clamp(2rem,2.72vw,2.66rem)}
+ .feature h2.long {font-size:clamp(1.8rem,2.3vw,2.3rem)}
+ .feature .statline {margin-top:23px}
+ .lead-item {padding-block:14px 12px}
+ .lead-side .crest {width:34px;height:34px}
+ .lead-note {padding-top:8px;border-top:1px solid #ffffff14}
+ .lead-side em {font-size:.755rem;min-width:28px}
+ #fantasy .fy-grid {padding-block:12px}
+ #fantasy .fy-game,#fantasy .fy-off {min-height:58px}
+ #fantasy .fy-game b {font-size:.865rem}
+ #fantasy .fy-game span,#fantasy .fy-strong {font-size:.8rem}
+ #fantasy .fy-strong {padding-left:10px}
+}
+
+@media screen and (min-width:961px) and (max-width:1160px) {
+ .lead-num b {font-size:1.29rem}
+ .lead-note strong {font-size:.81rem}
+ #fantasy .fy-controls .choices button {padding-inline:10px}
+ #fantasy .fy-grid {grid-template-columns:165px 25px minmax(0,1fr) 132px;gap:7px}
+ #fantasy .fy-game span {font-size:.745rem}
+ #fantasy .fy-strong {padding-left:3px}
+ #fantasy .fy-game b {font-size:.785rem}
+}
+
+@media screen and (min-width:731px) and (max-width:960px) {
+ .lead-item {padding:11px 8px 10px;row-gap:9px}
+ .lead-side .crest {display:block;width:29px;height:29px}
+ .lead-side span,.lead-num {display:flex;flex-direction:column;gap:3px}
+ .lead-side span {align-items:flex-start}
+ .lead-side b {font-size:.87rem;line-height:1.1}
+ .lead-side em {font-size:.69rem;line-height:1.2;min-width:0;border:0;background:none;color:var(--mid)}
+ .lead-num {align-items:flex-end}
+ .lead-num b {font-size:1.26rem}
+ .lead-num small {display:block;font-size:.665rem;line-height:1.2}
+ .lead-note,.lead-note strong {font-size:.74rem}
+ .lead-bar {gap:10px}
+ .lead-bar h2 {font-size:1.07rem}
+ .tools {gap:0 10px}
+ .tabs.role-tabs .wideLabel {display:none}
+ .tabs.role-tabs .compactLabel {display:inline}
+ .tabs.role-tabs {gap:13px}
+}
+
+@media screen and (min-width:641px) and (max-width:960px) {
+ #fantasy .fy-controls .choices:first-child {flex:1}
+ #fantasy .fy-controls .choices:first-child button {flex:1;min-width:0;padding-inline:6px}
+ #fantasy .fy-empty>div {max-width:65%}
+ #fantasy .fy-overview .fy-totals>div {min-width:22%}
+ #fantasy .fy-strong {font-size:.8rem}
+}
+
+@media screen and (max-width:730px) {
+ .intro h1 {letter-spacing:-.042em}
+ .intro:has(.calendar[hidden]) #heading {max-width:none;font-size:1.55rem}
+ .calendar {height:37px}
+ .calendar button {min-width:26px}
+ #windows,.field {height:38px}
+ .facts {line-height:1.4;row-gap:3px}
+ .lead-bar h2 {font-size:1.055rem}
+ .lead-toggle button {height:32px;font-size:.82rem}
+ .lead-list {gap:clamp(4px,1.2vw,8px)}
+ .lead-item {text-align:center;padding:0 2px 9px;row-gap:6px}
+ .lead-side {width:100%;gap:3px}
+ .lead-side em {
+  align-self:stretch;
+  border:0;
+  border-bottom:1px solid #ffffff12;
+  border-radius:8px 8px 0 0;
+  margin:0 -2px 4px;
+  background:#ffffff06;
+  color:#c9d3e1;
+  font-size:.75rem;
+  line-height:1.85;
+  letter-spacing:.035em;
+ }
+ .lead-side .crest {width:30px;height:30px}
+ .lead-side b {font-size:.825rem;line-height:1.25}
+ .lead-num b {font-size:1.25rem}
+ .lead-note {gap:3px}
+ .lead-note span {font-size:.705rem;white-space:normal;line-height:1.22;color:#c0c9d7}
+ .lead-note strong {font-size:.815rem}
+ .lead-na {padding-inline:2px;display:block;align-content:center;font-size:.725rem;overflow-wrap:anywhere}
+ .toolend {padding-block:10px}
+ #find,#display {height:38px}
+ .bigtable .pin {width:25px}
+ .bigtable .sticky {box-shadow:5px 0 8px -5px #0008}
+ .bigtable .cell button {min-height:61px}
+ .bigtable .teamline small {font-size:.725rem}
+ .quickroles button,.pos-metrics button {min-height:36px}
+ .drawerbar .pin {width:36px}
+ .rolegrid th:first-child {box-shadow:3px 0 5px -3px #05070baa}
+ footer {padding-bottom:max(24px,env(safe-area-inset-bottom))}
+}
+
+@media screen and (max-width:640px) {
+ #fantasy .fy-actions {width:100%;gap:8px}
+ #fantasy .fy-actions :is(.plain,.solid) {padding-inline:7px;flex:1;font-size:.829rem;gap:5px}
+ #fantasy .fy-label {font-size:.7rem}
+ #fantasy .fy-panel {border-radius:13px}
+ #fantasy .fy-panel h2 {font-size:1.18rem}
+ #fantasy .fy-empty h2 {font-size:1.51rem}
+ #fantasy .fy-court {width:86%;right:-20%;opacity:.22}
+ #fantasy .fy-empty .fy-actions {margin-top:16px}
+ #fantasy .fy-overview {gap:12px}
+ #fantasy .fy-totals {order:0;margin:0}
+ #fantasy .fy-totals b {font-size:1.36rem}
+ #fantasy .fy-totals>div {padding-inline:7px}
+ #fantasy .fy-priority {align-items:flex-start;font-size:.8rem}
+ #fantasy .fy-priority svg {margin-top:2px}
+ #fantasy .fy-key {row-gap:7px}
+ #fantasy .fy-key>div {width:100%;justify-content:space-between;gap:4px}
+ #fantasy .fy-key .tier {font-size:.745rem}
+ #fantasy .fy-controls .choices {height:40px}
+ #fantasy .fy-controls .choices button {padding-inline:2px}
+ #fantasy .fy-grid.fy-entry {gap:10px 7px;padding-block:13px}
+ #fantasy .fy-strong,#fantasy .fy-strong .tier {font-size:.742rem}
+ #fantasy .fy-game,#fantasy .fy-off {min-height:68px;gap:2px}
+ #fantasy .fy-game:before,#fantasy .fy-off:before {font-weight:560}
+ #fantasy .fy-game b,#fantasy .fy-game span {font-size:.75rem}
+ #fantasy .fy-name b {white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+ #fantasy .fy-pitch {padding:12px}
+ #fantasy .fy-privacy {font-size:.75rem}
+ #fantasy .fy-splits>div {font-size:.76rem}
+}
+
+@media screen and (max-width:525px) {
+ .intro {padding-block:17px 13px}
+ #heading {font-size:clamp(1.225rem,5.5vw,1.55rem);max-width:none}
+ .feature {padding:16px 15px 14px}
+ .feature h2 {font-size:clamp(1.46rem,6.6vw,1.9rem);letter-spacing:-.04em}
+ .feature h2.long {font-size:clamp(1.34rem,5.9vw,1.65rem)}
+ .feature .eyebrow {letter-spacing:.01em;font-size:.755rem}
+ .feature p {font-size:.84rem;line-height:1.4}
+ .feature .visual>.crest,#insights.one .feature .visual>.crest {top:41%;right:4%;max-height:53%}
+ .feature .statline {
+  display:grid;
+  grid-template-columns:1.13fr 1.1fr .9fr;
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid #ffffff24;
+ }
+ .feature .statline>div {padding-inline:clamp(9px,3vw,16px) 0}
+ .feature .statline>div:first-child {padding-left:0}
+ .feature .statline strong {font-size:clamp(1.31rem,5.65vw,1.625rem)}
+ .feature .statline small {font-size:clamp(.705rem,2.98vw,.785rem);margin-top:4px}
+ .secondary {gap:9px}
+ .minigap {font-size:1.02rem}
+ .secdata b {font-weight:680}
+ .lead-num b {font-size:1.18rem}
+ .lead-side .crest {width:28px;height:28px}
+ .lead-link {font-size:.775rem}
+ .lead-bar h2 {font-size:1rem}
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game :is(b,span) {font-size:clamp(.68rem,2.9vw,.77rem)}
+ #fantasy .fy-days:has(>:nth-child(5)) .fy-game span {line-height:1.25}
+ #fantasy .fy-days:has(>:nth-child(5)) :is(.fy-game,.fy-off) {min-height:78px}
+}
+@media screen and (max-width:420px) {
+ .lead-note span {max-width:5em;word-spacing:3em}
+ .lead-note span::first-line {color:#d1d8e3;font-weight:620}
+ .lead-side b {font-size:.79rem}
+ .lead-note strong {font-size:.795rem}
+ #attackfield i:first-child {display:none}
+ #attackfield select {padding-left:8px;padding-right:18px;font-size:.785rem}
+ #fantasy .fy-name .crest {width:27px;height:27px}
+ #fantasy .fy-splits>div {grid-template-columns:.7fr 1fr .7fr .9fr 1.02fr 1fr;gap:2px}
+}
+@media screen and (max-width:375px) {
+ .calendar button {min-width:24px}
+ .lead-item {row-gap:5px}
+ .lead-side .crest {width:26px;height:26px}
+ .lead-note span {font-size:.68rem}
+ #fantasy .fy-actions :is(.plain,.solid) {font-size:.79rem}
+ #fantasy .fy-totals>div {padding-inline:5px}
+ #fantasy .fy-splits>div {font-size:.715rem}
+ #fantasy .fy-splits>div:first-child {font-size:.69rem}
+}

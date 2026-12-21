@@ -1,0 +1,61 @@
+/* League setup sits outside the stat controls so changing it is a deliberate action. */
+#fantasy .fy-format{display:flex;align-items:center;gap:14px 18px;padding:13px 17px;margin-bottom:16px;border:1px solid #313743;border-radius:13px;background:linear-gradient(106deg,#1d232c,#161a21 72%);box-shadow:inset 0 1px #ffffff08}
+#fantasy .fy-format>label{font-size:.78rem;letter-spacing:.015em;font-weight:600;white-space:nowrap;color:#c7cdda;margin:0}
+#fantasy .fy-dropdown{min-width:248px;position:relative}
+#fantasy .fy-dropdown select{appearance:none;padding:9px 34px 9px 13px;font-size:.9rem;letter-spacing:-.008em;font-weight:625;background:#11151b;color:#f5f7fc;border-color:#464e5a}
+#fantasy .fy-dropdown svg{pointer-events:none;position:absolute;top:50%;right:11px;transform:translateY(-50%);color:var(--hot);width:16px}
+#fantasy .fy-dropdown select:hover{border-color:#797e88}
+#fantasy .fy-format p{font-size:.818rem;line-height:1.42;color:#bbc3d0}
+#fantasy .fy-format button{margin-left:auto;flex-shrink:0;font-size:.8rem;color:#f1f2f3;background:#232933}
+#fantasy :is(.plain,.soft){width:auto;padding-inline:12px}
+#fantasy button.plain:hover{background:#313847}
+#fantasy .fy-weeknote{display:flex;align-items:center;gap:8px;font-size:.8rem;color:#b2bac8;margin:12px 2px 0}
+#fantasy .fy-weeknote i{height:11px;width:11px;border:1.5px solid #ffb284;border-radius:3px;background:#583726}
+#fantasy .fy-game.fy-weekly{box-shadow:inset 0 0 0 1.5px #ffb383;border-color:#ffb38333}
+#fantasy .fy-game.fy-weekly:hover{box-shadow:inset 0 0 0 2px #fff}
+#fantasy .fy-weights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#fantasy .fy-weights label{font-size:.75rem;letter-spacing:.025em}
+#fantasy .fy-weights input{padding:7px 4px 7px 9px;font-size:.935rem;font-weight:580;color:var(--ink);margin-top:4px}
+#fantasy .fy-form input:focus-visible,#fantasy .fy-form textarea:focus-visible{outline:1px solid var(--hot)}
+#fantasy .fy-form :is(p+p,form>label+p){margin-top:11px}
+#fantasy .fy-form .fy-formula{padding:10px 12px;font-size:.77rem;background:#101419;border-radius:8px;color:#b6c0ca}
+#fantasy .fy-form .fy-formula b{color:var(--ink)}
+#fantasy .fy-form .fy-splits{margin-block:9px 12px}
+#fantasy .fy-form .fy-splits>div{padding-block:8px}
+#fantasy .fy-controls .choices:first-child button{padding-inline:clamp(9px,1.08vw,16px)}
+#fantasy .fy-controls .choices:last-child button{padding-inline:clamp(9px,1vw,15px)}
+#fantasy .fy-controls .choices:first-child{min-width:0}
+#fantasy .fy-controls .choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffffff12}
+@media(max-width:1150px){
+ #fantasy .fy-format{gap:11px}
+ #fantasy .fy-format p{font-size:.788rem}
+ #fantasy .fy-controls .choices button{font-size:.82rem}
+}
+@media(max-width:1010px){
+ #fantasy .fy-format{display:grid;grid-template-columns:auto minmax(235px,1fr) auto;padding:13px 15px;gap:9px 14px}
+ #fantasy .fy-format p{grid-row:2;grid-column:1/-1}
+ #fantasy .fy-dropdown{min-width:0}
+ #fantasy .fy-controls b{display:inline;font-weight:600}
+ #fantasy .fy-controls button span{display:none}
+}
+@media(max-width:790px){
+ #fantasy .fy-controls .choices button{min-width:0;padding-inline:9px}
+}
+@media(max-width:630px){
+ #fantasy .fy-format{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px 11px;gap:7px}
+ #fantasy .fy-format>label{font-size:.73rem;color:var(--quiet);grid-column:1/-1}
+ #fantasy .fy-format p{grid-row:3;font-size:.757rem}
+ #fantasy .fy-format button{font-size:.77rem;padding:0 9px;gap:5px}
+ #fantasy .fy-format button svg{display:none}
+ #fantasy .fy-format .fy-dropdown select{font-size:.798rem;padding:9px 26px 9px 8px}
+ #fantasy .fy-dropdown svg{right:6px;width:15px}
+ #fantasy .fy-controls .choices button{padding-inline:3px}
+ #fantasy .fy-weeknote{font-size:.74rem;line-height:1.38}
+}
+@media(max-width:390px){
+ #fantasy .fy-format{padding:10px;gap:5px}
+ #fantasy .fy-format .fy-dropdown select{font-size:.757rem}
+ #fantasy .fy-format button{padding:0 6px;font-size:.72rem}
+ #fantasy .fy-weights{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #fantasy .fy-actions .plain,#fantasy .fy-actions .solid{padding:0 8px;font-size:.76rem}
+}

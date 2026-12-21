@@ -45,10 +45,14 @@ for(const matches of Object.values(games)){
   assert.ok(sides.every(k=>ids.includes(k)));
 }
 const embed=x=>JSON.stringify(x).replaceAll('<','\\u003c');
-const tpl=read("template.html","utf8");
-const final=tpl.replace('/*STYLE*/',()=>read('style.css','utf8'))
+const {version}=JSON.parse(read('version.json','utf8'));
+assert.match(version,/^\d+\.\d+\.\d+$/);
+const tpl=read("template.html","utf8").replaceAll('{{VERSION}}',version);
+const assets=files=>files.map(file=>read(file,'utf8')).join('\n');
+const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css']))
 .replace('/*PAYLOAD*/',()=>embed(data)).replace('/*LOGOS*/',()=>embed(logos))
 .replace('/*ENGINE*/',()=>read('engine.js','utf8'))
+.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['roster-import.js','fantasy-engine.js','scoring.js','decision.js','fantasy.js','dashboard.js']))
 .replace('/*APP*/',()=>read('app.js','utf8'));
 write('index.html',final);
-console.log(ids.length+' teams, '+Object.values(games).flat().length+' games, '+final.length+' characters');
+console.log('Scoutboard v'+version+' · '+ids.length+' teams, '+Object.values(games).flat().length+' games, '+final.length+' characters');

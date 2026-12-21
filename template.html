@@ -4,20 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d11">
-<meta name="description" content="NBA matchups, defensive rankings and per-position scouting.">
+<meta name="description" content="Compare NBA defenses by position, find matchups for assists, steals and blocks, and plan your fantasy basketball roster.">
+<meta property="og:title" content="Scoutboard · NBA matchup center">
+<meta property="og:description" content="Find the best matchups by position and plan a week of fantasy basketball.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cg transform='rotate(-33 22 22)'%3E%3Ccircle cx='22' cy='22' r='21' fill='%23ff793d'/%3E%3Cpath d='M22 1v42M1 22h42M8 7c14 9 14 21 0 30M36 7c-14 9-14 21 0 30' stroke='%230d0f13' fill='none' stroke-width='3'/%3E%3C/g%3E%3C/svg%3E">
 <title>Scoutboard • NBA matchup center</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <header class="bar">
  <div class="wrap top">
+  <div class="brand-group">
   <a class="brand" href="#" aria-label="Scoutboard home">
    <svg width="40" height="40" viewBox="0 0 44 44" aria-hidden="true"><defs><clipPath id="disk"><circle cx="22" cy="22" r="20.4"/></clipPath></defs><g clip-path="url(#disk)" transform="rotate(-33 22 22)"><circle cx="22" cy="22" r="20.4" fill="#ff7139"/><g stroke="#0d0f13" stroke-width="2.8" fill="none"><path d="M22 0v44M0 22h44M7 4c14 9 14 27 0 36M37 4C23 13 23 31 37 40"/></g></g></svg>
    <span>Scoutboard</span>
   </a>
+  <button id="release" type="button" title="Release notes and update check" aria-label="Scoutboard version {{VERSION}}. Check for updates">v{{VERSION}}</button>
+  </div>
   <nav aria-label="Main navigation">
    <button data-scope="slate"><i data-icon="grid"></i>Matchups</button>
    <button data-scope="league"><i data-icon="list"></i>All teams</button>
+   <button data-scope="fantasy"><i data-icon="jersey"></i>Fantasy</button>
    <button data-scope="saved"><i data-icon="star"></i>Watchlist <span id="count" hidden></span></button>
   </nav>
   <div class="actions"><span id="season"></span>
@@ -35,7 +42,7 @@
    <button data-date-step="1" aria-label="Next day"><i data-icon="next"></i></button>
   </div>
  </section>
- <section class="filters" aria-label="Matchup filters">
+ <section class="filters" id="filters" aria-label="Matchup filters">
   <div id="positions" role="group" class="choices" aria-label="Opponent position"></div>
   <div class="filterend">
    <div class="field" id="gamefield"><i data-icon="filter"></i><select aria-label="Choose a game" id="game"></select><i data-icon="chev"></i></div>
@@ -44,7 +51,9 @@
   </div>
  </section>
  <div id="callout" hidden></div>
+ <section id="fantasy" aria-label="Fantasy roster and matchup planner" hidden></section>
  <section id="insights" aria-label="Recommended matchups"></section>
+ <section id="leaders" aria-label="Most allowed by position" hidden></section>
  <section id="board" aria-label="NBA defense rankings">
   <div class="tools">
    <div class="tabs" id="tabs" role="group" aria-label="Choose a stat category"></div>
@@ -69,9 +78,24 @@
  <div id="drawerInner"></div>
 </dialog>
 <dialog id="guide" aria-labelledby="guideTitle"><div id="guideContent"></div></dialog>
+<dialog id="versionDialog" aria-labelledby="versionTitle">
+ <div class="drawerbar"><span>Release notes</span><button class="x" data-close aria-label="Close release notes"><i data-icon="close"></i></button></div>
+ <div class="release-body">
+  <h2 id="versionTitle">Scoutboard <em>v{{VERSION}}</em></h2>
+  <div id="releaseStatus" role="status" aria-live="polite"></div>
+  <a id="latestRelease" href="https://vascoesquivel.github.io/scoutboard/" hidden>Open latest version</a>
+  <h3>What’s new</h3>
+  <p>Compare assists, steals and blocks across all five positions. Plan a fantasy lineup with 12 scoring formats, weekly matchup picks and a roster saved in this browser.</p>
+  <h3>Data coverage</h3>
+  <div id="editionInfo"></div>
+  <p>The site version tracks software changes. Stats refresh when a new data snapshot is published.</p>
+  <a href="https://github.com/VascoEsquivel/scoutboard/commits/main/" target="_blank" rel="noopener noreferrer">View GitHub history</a>
+ </div>
+</dialog>
 <noscript>Open Scoutboard in a browser with JavaScript enabled to use the filters and rankings.</noscript>
 <script id="payload" type="application/json">/*PAYLOAD*/</script>
 <script id="logos" type="application/json">/*LOGOS*/</script>
 <script>/*ENGINE*/
+/*MODULES*/
 /*APP*/</script>
 </body></html>

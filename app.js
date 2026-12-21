@@ -4,6 +4,7 @@ const $=key=>document.getElementById(key);
 const D=JSON.parse($('payload').textContent),images=JSON.parse($('logos').textContent);
 const E=createScoutEngine(D),{teams,games,box}=D,league=Object.keys(teams),dates=Object.keys(games).sort();
 const sym={
+ jersey:'<path d="M8 3 3 5v6l2 1v9h14v-9l2-1V5l-5-2a4 4 0 0 1-8 0Z"/><path d="m10.5 12 1.5-1v6"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
  list:'<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18M8 14h1m3 0h1m3 0h.3M8 17h1m3 0h1"/>',
@@ -29,6 +30,7 @@ const roles={ALL:'All positions',PG:'Point guards',SG:'Shooting guards',SF:'Smal
 const positions=Object.keys(roles).slice(1);
 const views={ALL:'Team totals',FIVE:'All five positions',...Object.fromEntries(positions.map(p=>[p,roles[p]]))};
 const m={
+ fp:['FP','Fantasy points','fantasy points'],
  pm:['3PM','Threes made','made threes'],pa:['3PA','Three-point attempts','three-point attempts'],pct:['3P%','Three-point accuracy','three-point shooting'],
  reb:['REB','Rebounds','rebounds'],or:['OREB','Offensive rebounds','offensive rebounds'],dr:['DREB','Defensive rebounds','defensive rebounds'],
  pg:['PG AST','PG assists','assists to point guards'],pts:['PTS','Points','points'],ast:['AST','Assists','assists'],stl:['STL','Steals','steals'],blk:['BLK','Blocks','blocks'],tov:['TOV','Turnovers','turnovers'],
@@ -47,7 +49,11 @@ const categories=[
  ['Open shots',tracked,['oa','wa','om','wm']],
  ['Pick & roll',pnrs,['bpp','rpp']]
 ];
-const posCats=[['Overview',poscols,['pts','ast','pm','reb']],...['pts','reb','ast','pm'].map(k=>[k==='pm'?'Threes':m[k][1],[k,...poscols.filter(j=>j!==k)],[k]])];
+const positionStats=poscols.filter(k=>k!=='tov');
+const posCats=[['Overview',poscols,['pts','ast','pm','reb']],...positionStats.map(k=>[k==='pm'?'Threes':m[k][1],[k,...poscols.filter(j=>j!==k)],[k]])];
+const defensivePlay=k=>k==='stl'||k==='blk';
+const positionGap=x=>Math.abs(x)<.005?'0.00':(x>0?'+':'')+x.toFixed(2);
+const positionMeanText=(v,k,p)=>p==='ALL'||!Number.isFinite(v)?valueText(v,k):v.toFixed(2);
 const isPpp=k=>k==='bpp'||k==='rpp',percent=k=>['pct','op','wp','bfreq','rfreq'].includes(k),
  seasonal=(k,p)=>p!=='ALL'||pnrs.includes(k)||k==='pg'||k.startsWith('reb')&&k!=='reb',
  valueText=(n,k)=>Number.isFinite(n)?n.toFixed(isPpp(k)?2:1)+(percent(k)?'%':''):'–',
@@ -122,6 +128,10 @@ function recommendation(a){
  if(a.k==='tov'){
    return `${roles[a.p]} average ${a.v.toFixed(1)} turnovers against the ${defense}. A higher number is a ball-security risk for the offense.`
  }
+ if(a.p!=='ALL'&&defensivePlay(a.k)){
+   const action=a.k==='stl'?'when the '+defense+' have the ball':'on shots by the '+defense;
+   return `Opposing ${roles[a.p].toLowerCase()} combine for ${valueText(a.v,a.k)} ${m[a.k][2]} per game ${action}.`
+ }
  if(a.offStrong&&a.lift>0)text=`The ${who} rank #${a.offRank} in ${m[a.k][2]}. The ${defense} ${verb(a)}, #${r} in the NBA.`;
  else if(a.offRank&&a.offRank>=21&&a.lift>0)text=`The ${defense} ${verb(a)}, but the ${who} rank #${a.offRank} on offense in this category.`;
  else if(a.k==='pg'||a.p!=='ALL')text=`The ${defense} ${verb(a)}. ${r===1?'That’s the most in the NBA.':r<=5?'That’s a top-five allowance.':''}`;
@@ -162,6 +172,7 @@ function headText(a){
  if(a.offStrong&&a.lift>0)return `The ${nick(a.opp)} rank #${a.offRank} on offense. The ${target} rank #${a.rank} in ${m[a.k][2]} allowed.`;
  if(a.offRank>=21&&a.lift>0)return `The ${target} rank #${a.rank} in ${m[a.k][2]} allowed, but the ${nick(a.opp)} rank #${a.offRank} in production.`;
  if(a.k==='pg')return a.rank===1?`The ${target} give up the most assists to point guards in the NBA.`:`The ${target} rank #${a.rank} in assists allowed to point guards.`;
+ if(defensivePlay(a.k))return `The ${target} rank #${a.rank} in ${m[a.k][2]} recorded by opposing ${roles[a.p].toLowerCase()}.`;
  if(a.p!=='ALL')return a.rank===1?`The ${target} give up the most ${m[a.k][2]} to ${roles[a.p].toLowerCase()} in the NBA.`:`The ${target} rank #${a.rank} in ${m[a.k][2]} allowed to ${roles[a.p].toLowerCase()}.`;
  if(isPpp(a.k))return `The ${target} rank #${a.rank} in scoring allowed per ${a.k==='bpp'?'ball handler':'roll man'} possession.`;
  return `The ${target} rank #${a.rank} in ${m[a.k][2]} allowed.`
@@ -172,6 +183,7 @@ function matchupLabel(a){
 }
 const pickAttrs=a=>'data-open="'+a.t+'" data-key="'+a.k+'" data-pick="'+a.p+'"';
 function summary(){
+ renderLeaders();
  const top=topList(filtered()),primary=top[0];
  $('insights').hidden=!primary;
  if(!primary){$('insights').innerHTML='';return}
@@ -181,7 +193,7 @@ function summary(){
  const desc=primary.tier==='Target'?'Top target':primary.tier==='Watch'?'Worth watching':primary.tier==='Tough'?'Tough matchup':'No clear edge';
  const compare=`<div class="statline">
   <div><strong>${valueText(a.v,a.k)}</strong><small>${isPpp(a.k)?'PPP allowed':percent(a.k)?'Allowed':'Allowed / game'}</small></div>
-  <div><strong>${valueText(a.avg,a.k)}</strong><small>NBA average</small></div>
+  <div><strong>${positionMeanText(a.avg,a.k,a.p)}</strong><small>${a.p==='ALL'?'NBA average':a.p+' average'}</small></div>
   <div class="${a.lift>0?'warm':'cool'}"><strong>${percent(a.k)?diffText(a.delta,a.k):liftText(a.lift)}</strong><small>vs league</small></div>
  </div>`;
  const main=`<button class="feature" ${pickAttrs(a)} aria-label="${desc}. ${lead} ${what}. See ${full(a.t)} breakdown." style="--club:${hue(pic)}">
@@ -234,13 +246,14 @@ function renderControls(){
  $('positions').innerHTML=Object.keys(views).map(p=>`<button class="r-${p}" data-position="${p}" aria-pressed="${p===role}" title="${views[p]}" aria-label="${views[p]}">${p==='ALL'?'Team':p==='FIVE'?'All 5':p}</button>`).join('');
  $('windows').innerHTML=fixed()?`<button class="seasonOnly" data-help title="Only season averages are available">${ico('lock')} Season only</button>`:windows.map((w,i)=>`<button data-w="${i}" aria-pressed="${i===window}">${w}</button>`).join('');
  const grp=teamView()?categories:posCats;
- const compact=teamView()?['Overview','Threes','Rebounds','Open 3s','P&R']:['Overview','Points','Rebounds','Assists','Threes'];
+ const compact=teamView()?['Overview','Threes','Rebounds','Open 3s','P&R']:['Overview',...positionStats.map(k=>m[k][0])];
+ $('tabs').classList.toggle('role-tabs',!teamView());
  $('tabs').innerHTML=grp.map(([title],i)=>`<button data-category="${i}" aria-pressed="${i===currentCat()}" title="${title}" aria-label="${title}"><span class="wideLabel">${title}</span><span class="compactLabel">${compact[i]}</span></button>`).join('');
  $('search').value=s.q;
  $('edition').textContent=`${dateText(D.date,false,true)} edition · ${onDay?'Eastern time · ':''}NBA Stats, Synergy, StatRankings & ArchivePicks`;
  $('explain').innerHTML=`<b>${teamView()?'Opponent stats':five()?currentCat()?m[category()[2][0]][1]+' by position':'Best stat by position':views[role]}</b><i></i>#1 allows the most`;
  const notes=[];
- if(five())notes.push(currentCat()?'Each column shows the combined per-game total for that position. Choose a cell to compare the defense with the league.':'Each cell shows the strongest of points, rebounds, assists and threes for that position. Sort a position by matchup rating or choose a stat for a direct comparison.');
+ if(five())notes.push(currentCat()?'Each column combines all opposing players at that position per game. Gaps compare each role with its own league average.':'Each cell shows the strongest of points, rebounds, assists and threes for that position. Choose a stat to compare the same category, including steals and blocks.');
  else if(!teamView())notes.push('Combined per-game totals for opposing '+roles[role].toLowerCase()+'. Turnovers indicate risk for the offense.');
  else{
    const cols=category()[1];
@@ -253,6 +266,10 @@ function renderControls(){
    if(window&&cols.some(k=>seasonal(k,s.p)))notes.push('* Season only.');
    if(cols.some(k=>seasonKey(k)==='Position'))notes.push(`Position data through ${dateText(D.positionDate)}.`);
    if(window===2)notes.push('Last-five ratings are capped at Watch.');
+ }
+ if(!teamView()){
+   if(defensivePlay(category()[2][0]))notes.push('Steals and blocks belong to opposing players facing the team in the first column.');
+   notes.push(`Season through ${dateText(D.positionDate)}. These totals combine players and cannot predict an individual line.`);
  }
  $('footnotes').textContent=notes.join(' ');
  const alerts=[];
@@ -267,18 +284,20 @@ function header(k,name,details){
 function statCell(t,k,p=state.p,w=sampleWind(),compact=false){
  const v=E.value(t,k,w,p),r=E.rank(t,k,w,p),high=state.mode==='rank'&&!compact;
  const s=valueText(v,k),label=r===null?'–':'#'+r;
- const info=`${full(t)} · ${p==='ALL'?'':roles[p]+' · '}${m[k][1]} · ${seasonal(k,p)?'Season':windows[w]}. ${s}, rank ${label}. NBA average ${valueText(E.mean(k,w,p),k)}.`;
+ const avg=E.mean(k,w,p);
+ const info=`${full(t)} · ${p==='ALL'?'':'Opposing '+roles[p].toLowerCase()+' · '}${m[k][1]} · ${seasonal(k,p)?'Season':windows[w]}. ${s}, rank ${label}. NBA average ${positionMeanText(avg,k,p)}.${p!=='ALL'?' Gap '+positionGap(v-avg)+' per game.':''}`;
  return `<td class="cell heat${ranking(r)} ${k==='tov'?'risk':''} ${state.sort===k&&!compact?'selected':''}"><button ${compact?`data-drill="${p}"`:`data-open="${t}"`} data-key="${k}" title="${info}" aria-label="${info}"><b>${high?label:s}</b><small>${high?s:label}</small></button></td>`
 }
 function positionCell(a){
  const {t,p,k,rank:r}=a, stat=m[k][0],value=valueText(a.v,k),high=state.mode==='rank',all=!currentCat();
- const info=full(t)+' · '+p+' '+m[k][1]+' · '+value+', #'+r+' of 30 · NBA average '+valueText(a.avg,k)+'. '+a.tier+'.';
+ const info=full(t)+' · Opposing '+p+' '+m[k][1]+' · '+value+', #'+r+' of 30 · '+p+' average '+positionMeanText(a.avg,k)+'. Gap '+positionGap(a.delta)+' per game ('+liftText(a.lift)+'). '+a.tier+'.';
  const display=all?value+' <span class="unit">'+stat+'</span>':value;
- return '<td class="cell pcell heat'+ranking(r)+' '+(state.sort===p?'selected':'')+'"><button '+pickAttrs(a)+' title="'+info+'" aria-label="'+info+'"><b>'+(high?'#'+r:display)+'</b><small>'+(high?display:'#'+r)+'</small></button></td>'
+ const gap=all?'':'<span class="pos-gap"> · '+liftText(a.lift)+'</span>';
+ return '<td class="cell pcell heat'+ranking(r)+' '+(state.sort===p?'selected':'')+'"><button '+pickAttrs(a)+' title="'+info+'" aria-label="'+info+'"><b>'+(high?'#'+r:display)+'</b><small>'+(high?display:'#'+r)+gap+'</small></button></td>'
 }
 function positionMean(p){
  if(!currentCat())return '';
- const k=category()[2][0];return '<td>'+valueText(E.mean(k,0,p),k)+'</td>'
+ const k=category()[2][0];return '<td>'+positionMeanText(E.mean(k,0,p),k)+'</td>'
 }
 function makeTable(){
  const ids=orderList(),cols=five()?positions:category()[1],w=sampleWind(),p=state.p;
@@ -295,11 +314,26 @@ function makeTable(){
      <td class="rec"><button data-open="${t}" data-key="${a.k}" title="${opp?nick(opp)+' · ':''}${label(a)}. ${recommendation(a)}">${chip(a)}<small>${label(a,!five())}${sampleWind()&&a.w===0?'*':''}</small></button></td>
      ${five()?roleRows(t).map(positionCell).join(''):cols.map(k=>statCell(t,k)).join('')}${extra?`<td class="gamescol">${currentCat()===3?box[t].windows[w].n:box[t].ng}</td>`:''}</tr>`
  }).join('')}</tbody>
- ${five()&&!currentCat()?'':`<tfoot><tr><th class="sticky">NBA average</th><td>30 teams</td>${cols.map(k=>five()?positionMean(k):`<td>${valueText(E.mean(k,w,p),k)}</td>`).join('')}${extra?'<td></td>':''}</tr></tfoot>`}</table>`;
+ ${five()&&!currentCat()?'':`<tfoot><tr><th class="sticky">NBA average</th><td>30 teams</td>${cols.map(k=>five()?positionMean(k):`<td>${positionMeanText(E.mean(k,w,p),k,p)}</td>`).join('')}${extra?'<td></td>':''}</tr></tfoot>`}</table>`;
  $('live').textContent=`${ids.length} defenses, ${views[p]}, ${windows[w]}, ${category()[0]}. Ranked by ${state.sort==='rating'?'matchup':m[state.sort]?.[1]||roles[state.sort]||'team'}.`;
 }
 function render(resetScroll=false){
  renderControls();
+ syncBookmark();
+ const planning=state.scope==='fantasy';
+ $('filters').hidden=planning;
+ $('fantasy').hidden=!planning;
+ $('leaders').hidden=true;
+ if(planning){
+   $('board').hidden=$('insights').hidden=$('empty').hidden=true;
+   $('calendar').hidden=false;
+   $('callout').hidden=true;
+   $('heading').textContent='Fantasy planner';
+   $('facts').innerHTML=['NBA '+D.season,'Position stats through '+dateText(D.positionDate),'Eastern time'].join('<i></i>');
+   $('export').disabled=false;
+   renderFantasy();
+   return
+ }
  const empty=inScope().length===0;
  $('board').hidden=$('insights').hidden=empty;$('empty').hidden=!empty;
  if(empty){
@@ -328,7 +362,10 @@ function breakdown(t,p,k,w,o){
       if(a.offRank>=21)return `The offense averages ${valueText(a.offValue,k)}. Check its usual volume before expecting a jump.`;
       return `The ${nick(o)} average ${valueText(a.offValue,k)} on offense, #${a.offRank} across the NBA (${windows[a.offWindow].toLowerCase()}).`
     }
-    if(seasonal(k,p)&&!pnrs.includes(k))return `This compares combined production by position. Individual roles and minutes can change.`;
+    if(seasonal(k,p)&&!pnrs.includes(k)){
+      const tip=k==='stl'?'Check who guards the primary ball handler and gets steady minutes.':k==='blk'?'Check who protects the rim and how often they play near the basket.':k==='ast'||k==='pg'?'Look for players who handle the ball and create shots for teammates.':'Minutes and role affect how the total is shared.';
+      return `${tip} Position totals combine all players at that role.`
+    }
     if(isPpp(k))return `The ${nick(t)} face ${box[t][k==='rpp'?'rvol':'bvol'].toFixed(1)} such possessions a game. Frequency and efficiency are shown separately.`;
     if(tracked.includes(k))return `The closest defender was ${k.startsWith('w')?'at least six feet':'four to under six feet'} away on these threes.`;
     return 'The comparison uses league-wide opponent averages for this stat.'
@@ -337,10 +374,35 @@ function breakdown(t,p,k,w,o){
  return `<section class="analysis">
   <div class="ribbon"><span class="tier ${a.tier.toLowerCase()}">${reading}</span><span>${sampleLabel(a)}</span></div>
   <h3>${attack}${p!=='ALL'?p+' ':''}${m[k][1]}</h3>
-  <div class="numbers"><span class="huge">${valueText(v,k)}</span><span class="${delta>0?'warm':'cool'}">${diffText(delta,k)} vs NBA</span><span class="numrank">#${rank} of 30</span></div>
+  <div class="numbers"><span class="huge">${valueText(v,k)}</span><span class="${delta>0?'warm':'cool'}">${p==='ALL'?diffText(delta,k):positionGap(delta)} vs ${p==='ALL'?'NBA':p+' avg'}</span><span class="numrank">#${rank} of 30</span></div>
   <p>${recommendation(a)}</p>
-  <div class="bars">${lines.map(([name,x,cl])=>`<div class="compare ${cl}"><span>${name}</span><div><b style="width:${100*x/max}%"></b></div><strong>${valueText(x,k)}</strong></div>`).join('')}</div>
+  <div class="bars">${lines.map(([name,x,cl])=>`<div class="compare ${cl}"><span>${name}</span><div><b style="width:${100*x/max}%"></b></div><strong>${cl==='nba'?positionMeanText(x,k,p):valueText(x,k)}</strong></div>`).join('')}</div>
   <p class="micro">${counter()}</p>
+  </section>`
+}
+function positionChart(t,p,key){
+ const k=key==='pg'?'ast':key.startsWith('reb')?'reb':key;
+ const active=p!=='ALL'?p:key==='pg'?'PG':key.slice(3).toUpperCase();
+ if(!positions.includes(active)||!positionStats.includes(k))return '';
+ const rows=positions.map(pos=>E.recommend(t,null,0,pos,k)[0]).filter(Boolean);
+ if(!rows.length)return '';
+ // Keep the same percentage scale and center baseline for all five positions.
+ const extent=Math.max(10,...rows.map(r=>Math.abs(r.lift)));
+ const row=r=>{
+   const gap=liftText(r.lift),width=50*Math.abs(r.lift)/extent;
+   const info=`Opposing ${roles[r.p].toLowerCase()} average ${valueText(r.v,k)} ${m[k][2]} against ${full(t)}. ${r.p} league average ${positionMeanText(r.avg,k)}. Gap ${positionGap(r.delta)} per game (${gap}), rank #${r.rank} of 30. ${r.tier}.`;
+   return `<button class="role-delta ${r.lift>0?'more':'less'}" data-drill="${r.p}" data-key="${k}" aria-pressed="${r.p===active}" aria-label="${info}" title="${info}">
+     <b>${r.p}</b><span>${valueText(r.v,k)}</span><span class="delta-mean">${positionMeanText(r.avg,k)}</span>
+     <span class="delta-track" aria-hidden="true"><i style="width:${width}%"></i></span>
+     <strong>${gap}</strong><span class="delta-rank">#${r.rank}</span>
+    </button>`
+ };
+ return `<section class="pos-compare" aria-label="${m[k][1]} against ${full(t)} by position">
+   <div class="pos-compare-title"><h3>${m[k][1]} vs ${t}</h3><span>Through ${dateText(D.positionDate)}</span></div>
+   <div class="pos-metrics" role="group" aria-label="Compare a different stat">${positionStats.map(stat=>`<button data-drill="${active}" data-key="${stat}" aria-pressed="${k===stat}" title="${m[stat][1]}" aria-label="${m[stat][1]}">${m[stat][0]}</button>`).join('')}</div>
+   <div class="delta-head" aria-hidden="true"><span>Pos</span><span>Avg</span><span>NBA</span><span>vs role avg</span><span>Gap</span><span>Rank</span></div>
+   ${rows.map(row).join('')}
+   <p class="micro">Each row compares per-game totals for one position with its average across 30 teams. Select a row to inspect it.</p>
  </section>`
 }
 function showProfile(reset=true){
@@ -364,6 +426,7 @@ function showProfile(reset=true){
   ${o?`<div class="twosides" role="group" aria-label="Choose defense">${[drawer.base,drawer.rival].map(code=>`<button data-side="${code}" aria-pressed="${code===t}">${logo(code)}${code} defense</button>`).join('')}</div>`:''}
   ${breakdown(t,p,k,w,o)}
   <div class="quickroles">${Object.keys(roles).map(role=>`<button class="quick" data-role="${role}" title="${roles[role]}" aria-pressed="${role===p}">${role==='ALL'?'Team':role}</button>`).join('')}</div>
+  ${positionChart(t,p,k)}
   ${pieces.join('')}
   <p class="micro endnote">Position, shot tracking and play-type feeds update at different times. Ranks use all 30 defenses.</p>
  </div>`;
@@ -383,8 +446,13 @@ function guide(){
  $('guideContent').innerHTML=`<div class="drawerbar"><span>${ico('help')}Scoutboard guide</span><button class="x" data-close aria-label="Close guide">${ico('close')}</button></div>
  <div class="pad guidebody">
  <h2 id="guideTitle">How to read the board</h2>
- <p>For a scheduled or custom matchup, the headline names the offense to watch. With no offense selected, it shows the most promising stat against a defense. Each table row names the defense and shows what opponents recorded. Choose <b>All 5</b> for a side-by-side look at all five positions. On Overview each position shows its best matchup stat. Choose Threes, Assists, Points or Rebounds to compare the same stat across roles. Choose PG, SG, SF, PF or C for all seven stats at one position. Open a team or any stat to see the numbers behind a recommendation.</p>
+  <p>The headline names the team to watch in a scheduled or custom matchup. With no team selected, it shows the strongest category against a defense. Each row shows what opponents recorded against the named team.</p>
+  <p>Choose <b>All 5</b> to compare positions. Overview selects the best of points, rebounds, assists and threes for each role. Choose a category to compare the same stat across roles, including steals and blocks. Select a cell for a chart of all five positions against their own NBA averages. The center line marks average. Bars to the right mean opponents record more.</p>
+  <p>For steals and blocks, read the matchup with the listed team on offense. Opposing players get credit for stealing the ball from that team or blocking its shots. These events are infrequent, so check the per-game gap alongside the percentage. Assists depend on who creates shots and whether teammates convert them.</p>
  <p>In All teams, choose an offense to test a custom matchup. Use the star to save defenses locally. The watchlist stays on this device when your browser supports local storage.</p>
+ <h3>Fantasy scoring</h3>
+ <p>Choose a scoring format in Fantasy. Start with ${a('https://support.sleeper.com/en/articles/4644860-league-formats-game-modes','Sleeper Lock-In')} or choose another points or category format. You can change seven stat weights and the number of games that count. Use the values in your own league.</p>
+ <p>Fantasy points (FP) combine all players at the same position, using available stats only. Individual bonuses, fouls and shooting adjustments are excluded. Category formats show one counting stat at a time. Select a game for the supporting numbers. See ${a('https://github.com/VascoEsquivel/scoutboard#scoring-formats','scoring sources and coverage')}.</p>
  <h3>Recommendation rules</h3>
  <p>Rank #1 gives up the most. Equal displayed values share a rank. The league baseline is the simple mean of the 30 team rates. The thresholds use relative gaps, even where the displayed gap is in percentage points (pp).</p>
  <div class="rule"><span class="tier target">Target</span><p>At least 5% above the mean and top five allowed. Top ten also qualifies at that same gap if the offense is above average and top ten in the same stat.</p></div>
@@ -402,13 +470,13 @@ function guide(){
 }
 function exportCsv(){
  const w=sampleWind(),p=state.p,cols=category()[1];
- const byPosition=positions.flatMap(pos=>['stat','per game','rank','league mean','rating'].map(part=>pos+' '+part));
+ const byPosition=positions.flatMap(pos=>['stat','per game','rank','league mean','rating','gap per game','gap percent'].map(part=>pos+' '+part));
  const headerStat=cols.flatMap(k=>[m[k][1]+' ('+windows[seasonal(k,p)?0:w]+')',m[k][0]+' rank',m[k][0]+' league mean']);
  const headers=['Edition','Box scores through','Position stats through','Game date ET','Time ET','Defense','Opposing offense','Scope','Position','Rating','Recommended stat','Allowance rank','Gap vs mean','Matching offense','Offense rank','Offense window','Tracked games','Play type games',...(five()?byPosition:headerStat)];
  const matrix=orderList().map(t=>{
    const opp=oppOf(t),r=topFor(t);
-   const values=five()?roleRows(t).flatMap(a=>[m[a.k][0],valueText(a.v,a.k),a.rank,valueText(a.avg,a.k),a.tier])
-    :cols.flatMap(k=>[valueText(E.value(t,k,w,p),k),E.rank(t,k,w,p),valueText(E.mean(k,w,p),k)]);
+   const values=five()?roleRows(t).flatMap(a=>[m[a.k][0],valueText(a.v,a.k),a.rank,a.avg.toFixed(2),a.tier,+a.delta.toFixed(2),+a.lift.toFixed(2)])
+    :cols.flatMap(k=>[valueText(E.value(t,k,w,p),k),E.rank(t,k,w,p),positionMeanText(E.mean(k,w,p),k,p)]);
    return [D.date,D.boxDate,D.positionDate,slate()?state.date:'',slate()?time(matchOf(t)[2]):'',full(t),opp?full(opp):'',slate()?'Schedule':listing()?(opp?'Watchlist · custom':'Watchlist'):opp?'Custom matchup':'All defenses',views[p],r.tier,(five()?r.p+' ':'')+m[r.k][1],r.rank,+r.delta.toFixed(isPpp(r.k)?3:2),r.offValue!=null?valueText(r.offValue,r.k):'',r.offRank??'',windows[r.offWindow]||'',teamView()?box[t].windows[w].n:'',teamView()?box[t].ng:'',...values]
  });
  const data=[headers,...matrix].map(line=>line.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
@@ -450,6 +518,12 @@ function orderBy(k){
  $('tableBox').querySelector('[data-sort="'+k+'"]')?.focus({preventScroll:true})
 }
 function drill(role,key,window){
+ // Keep a selected position metric when moving between roles in the drawer.
+ if(!key&&role!=='ALL'){
+   if(drawer.p!=='ALL'&&positionStats.includes(drawer.k))key=drawer.k;
+   else if(drawer.k==='pg')key='ast';
+   else if(drawer.k.startsWith('reb'))key='reb';
+ }
  drawer.p=role;drawer.w=window??drawer.w;
  drawer.k=key||E.recommend(drawer.t,drawer.o,drawer.w,role)[0].k;
  showProfile()
@@ -460,7 +534,18 @@ function interact(e){
  if(b.classList.contains('brand')){e.preventDefault();state=initial();render(true);return}
  if('close'in a){b.closest('dialog').close();return}
  if('help'in a||b.id==='notes'){guide();return}
- if(b.id==='export'){exportCsv();return}
+ if(b.id==='release'){showRelease();return}
+ if(b.id==='export'){state.scope==='fantasy'?exportFantasy():exportCsv();return}
+ if(a.leader){
+   leaderStat=a.leader;renderLeaders();
+   $('leaders').querySelector('[data-leader="'+leaderStat+'"]')?.focus({preventScroll:true});return
+ }
+ if('compareLeaders' in a){
+   state.p='FIVE';state.posCat=positionStats.indexOf(leaderStat)+1;
+   state.sort='rating';state.desc=true;render(true);
+   $('tabs').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   $('board').scrollIntoView({block:'nearest'});return
+ }
  if(a.pin){pinTeam(a.pin);return}
  if(a.open){openProfile(a.open,a.key,b,a.pick);return}
  if(a.side){drawer.t=a.side;drawer.o=drawer.base===drawer.t?drawer.rival:drawer.base;showProfile();return}
@@ -488,6 +573,9 @@ function start(){
  document.addEventListener('click',interact);
  document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
  $('profile').addEventListener('close',()=>{lastOpener?.focus({preventScroll:true});drawer=null;lastOpener=null});
+ if(typeof window!=='undefined' && window.location){
+   applyBookmark();window.addEventListener('hashchange',()=>{applyBookmark();render(true)})
+ }
  render(true)
 }
 start();

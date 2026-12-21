@@ -21,6 +21,18 @@ const compact = s => s.replace(/data:image\/svg\+xml;base64,[\w+/=]+/g,'embedded
 const knownRank = (values,x) => 1 + values.filter(v=>v>x).length;
 const favoriteKey='scoutboard.favorites.v2';
 
+test('release badge and numeric version comparison match the public version file',()=>{
+  const manifest=JSON.parse(fs.readFileSync(new URL('./version.json',import.meta.url),'utf8'));
+  const dashboard=fs.readFileSync(new URL('./dashboard.js',import.meta.url),'utf8');
+  const compare=vm.runInNewContext(dashboard+'\ncompareVersions');
+  assert.equal(compare('3.0.0','3.0.0'),0);
+  assert.ok(compare('3.10.0','3.9.1')>0);
+  assert.ok(compare('3.9.4','4.0.0')<0);
+  assert.ok(html.includes('>v'+manifest.version+'</button>'));
+  assert.ok(script.includes("const VERSION='"+manifest.version+"';"));
+  assert.ok(!html.includes('{{VERSION}}'));
+});
+
 function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00') {
   const nodes = new Map(), staticNodes=[], listeners = new Map(), exports=[];
   const storageAccess = () => { if(!storage)throw new Error('Local storage off'); return storage };
@@ -43,7 +55,16 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00') {
       this.classList = {contains: key=>classes.has(key), toggle:(key,on)=>on?classes.add(key):classes.delete(key)};
     }
     get innerHTML() {return this.html}
-    set innerHTML(s) {this.html=compact(String(s))}
+    set innerHTML(s) {
+      this.html=compact(String(s));
+      if(this.id==='fantasy'){
+        nodes.delete('fy-modal');
+        for(const [,tag] of this.html.matchAll(/<dialog\b([^>]*)>/g)){
+          const data=attrs(tag);
+          if(data.id)nodes.set(data.id,new Node('dialog',data));
+        }
+      }
+    }
     setAttribute(key,value) {this.attrs[key]=String(value)}
     addEventListener(k,cb) {this.slots[k]=cb}
     fire(k) {assert.ok(this.slots[k],'Missing '+k+' listener for '+this.id);this.slots[k]({target:this})}
@@ -112,7 +133,7 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00') {
   const rows=()=>Array.from($('tableBox').innerHTML.matchAll(/class="teamline" data-open="(\w+)"/g),r=>r[1]);
   const sorted=()=>appState().state.sort;
   const verify=()=>{
-    for(const id of ['insights','tableBox','drawerInner','guideContent','facts','tabs','windows','empty']) {
+    for(const id of ['leaders','fantasy','insights','tableBox','drawerInner','guideContent','facts','tabs','windows','empty']) {
       const part=$(id).innerHTML;
       assert.ok(!/undefined|NaN|Infinity|\uFFFD|#null/.test(part),'Bad rendering in '+id+': '+text(part).slice(0,140));
     }
@@ -179,6 +200,7 @@ test('date controls, empty schedule, 67 games and both defensive directions',()=
     if(!matches.length){
       assert.equal(b.$('board').hidden,true);
       assert.equal(b.$('insights').hidden,true);
+      assert.equal(b.$('leaders').hidden,true);
       assert.equal(b.$('empty').hidden,false);
       assert.equal(b.$('export').disabled,true);
       b.click('empty','next');
@@ -246,7 +268,7 @@ test('opponent position filters, stat-specific recommendations and all 1,050 cel
         assert.ok(contents.includes('<b>'+n.toFixed(1)+'</b><small>#'+knownRank(values,n)+'</small>'),p+' '+k+' '+t);
       }
     }
-    for(const [i,k] of ['pts','reb','ast','pm'].entries()){
+    for(const [i,k] of ['pts','reb','ast','pm','stl','blk'].entries()){
       b.setCat(i+1);
       assert.deepEqual(b.$('insights').innerHTML.match(/data-key="[^"]+"/g).map(a=>a.split('"')[1]),[k,k,k]);
       b.verify();
@@ -372,7 +394,7 @@ test('All 5 compares position-specific ranks, sorts by role, drills into the exa
       assert.ok(['Target','Watch','Neutral','Tough'].includes(line[p+' rating']));
     }
   }
-  for(const [i,k] of ['pts','reb','ast','pm'].entries()){
+  for(const [i,k] of ['pts','reb','ast','pm','stl','blk'].entries()){
     b.setCat(i+1);
     for(const p of positions){
       b.setSort(p);
@@ -385,8 +407,16 @@ test('All 5 compares position-specific ranks, sorts by role, drills into the exa
       assert.equal(b.appState().drawer.k,k);
       b.verify();b.close();
     }
-    const rows=await b.exportRows();
-    for(const p of positions)assert.ok(rows.every(r=>r[p+' stat']===['PTS','REB','AST','3PM'][i]));
+    const rows=await b.exportRows(),ordered=b.rows();
+    for(const p of positions){
+      const avg=ids.reduce((n,t)=>n+source.dv[t][p][k],0)/ids.length;
+      rows.forEach((r,j)=>{
+        const gap=source.dv[ordered[j]][p][k]-avg;
+        assert.equal(r[p+' stat'],['PTS','REB','AST','3PM','STL','BLK'][i]);
+        assert.ok(Math.abs(+r[p+' gap per game']-gap)<.00501);
+        assert.ok(Math.abs(+r[p+' gap percent']-100*gap/avg)<.00501);
+      });
+    }
     b.verify();
   }
   b.setRole('ALL');
@@ -423,4 +453,69 @@ test('Threes and rebounds carry through Team, All 5 and the individual positions
  b.setRole('SF');b.setCat(2);b.setRole('ALL');assert.equal(b.appState().state.teamCat,2);
  b.setRole('C');assert.equal(b.appState().state.posCat,2);
  b.verify();
+});
+
+test('leader cards follow game, search, custom opponent and scope while retaining league ranks',()=>{
+  const b=boot();
+  function check(k){
+    assert.equal(b.$('leaders').hidden,false);
+    const cards=tagList(b.$('leaders').innerHTML).map(([,a])=>a).filter(a=>a['data-open']);
+    assert.deepEqual(cards.map(a=>a['data-pick']),positions);
+    for(const a of cards){
+      const val=t=>source.dv[t][a['data-pick']][k];
+      const max=Math.max(...b.rows().map(val));
+      assert.equal(a['data-key'],k);
+      assert.equal(val(a['data-open']),max);
+      assert.ok(a['aria-label'].includes('#'+knownRank(ids.map(val),max)+' allowed'));
+    }
+  }
+  check('ast');
+  b.select('game',0);b.click('leaders','leader','stl');check('stl');
+  b.select('search','Portland');assert.deepEqual(b.rows(),['POR']);check('stl');
+  b.select('search','zzzz');assert.ok(b.$('leaders').hidden);
+  b.setScope('league');b.click('leaders','leader','blk');check('blk');
+  b.select('attack','DAL');check('blk');
+  b.click('leaders','compare-leaders');
+  assert.ok(b.$('leaders').hidden);assert.equal(b.appState().state.p,'FIVE');
+  b.setSort('PF');
+  const values=b.rows().map(t=>source.dv[t].PF.blk);
+  assert.deepEqual(values,[...values].sort((x,y)=>y-x));b.verify();
+});
+
+test('a leader opens the right role and the five-position chart switches stats and positions',()=>{
+  const b=boot();b.setScope('league');
+  b.click('leaders','open','LAL',{'data-pick':'PG','data-key':'ast'});
+  function active(p,k){
+    const {drawer}=b.appState();
+    assert.deepEqual([drawer.t,drawer.p,drawer.k],['LAL',p,k]);
+    const bars=tagList(b.$('drawerInner').innerHTML).map(([,a])=>a).filter(a=>a.class?.startsWith('role-delta '));
+    assert.deepEqual(bars.map(a=>a['data-drill']),positions);
+    assert.deepEqual(bars.filter(a=>a['aria-pressed']==='true').map(a=>a['data-drill']),[p]);
+    assert.ok(bars.every(a=>a['data-key']===k));b.verify();
+  }
+  active('PG','ast');
+  b.drill('SG','ast');active('SG','ast');
+  b.drill('SG','stl');active('SG','stl');
+  b.click('drawerInner','role','PF');active('PF','stl');
+  b.drill('PF','blk');active('PF','blk');b.close();
+});
+
+test('fantasy shows an escaped local roster, handles days off and keeps saved teams separate',()=>{
+  const rosterKey='scoutboard.roster.v1';
+  const storage=new Map([[favoriteKey,'["MIA"]'],[rosterKey,JSON.stringify([{name:'<Guard> & Co',team:'DEN',pos:'PG'}])]]);
+  const b=boot(storage);
+  b.setScope('fantasy');
+  for(const id of ['board','filters','insights','leaders','empty'])assert.ok(b.$(id).hidden);
+  assert.ok(!b.$('calendar').hidden&&!b.$('fantasy').hidden);
+  assert.equal(b.$('fy-modal').tag,'dialog');
+  assert.match(b.$('fantasy').innerHTML,/&lt;Guard&gt; &amp; Co/);
+  assert.doesNotMatch(b.$('fantasy').innerHTML,/<Guard>/);
+  assert.match(b.$('fantasy').innerHTML,/data-date="2026-12-19"/);
+  b.select('date','2026-12-24');b.verify();
+  assert.match(b.$('fantasy').innerHTML,/Dec 24, off day/);
+  assert.ok(b.$('empty').hidden&&b.$('insights').hidden&&b.$('leaders').hidden);
+  b.setScope('slate');assert.ok(b.$('fantasy').hidden&&!b.$('empty').hidden);
+  b.click('empty','next');assert.ok(!b.$('leaders').hidden&&!b.$('insights').hidden);
+  b.setScope('saved');assert.deepEqual(b.rows(),['MIA']);
+  assert.equal(storage.get(favoriteKey),'["MIA"]');b.verify();
 });

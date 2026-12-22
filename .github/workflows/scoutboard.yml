@@ -1,0 +1,60 @@
+name: Scoutboard daily edition
+on:
+  schedule:
+    - cron: '23 12,17 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scoutboard-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: history.json
+          key: nba-2026-v1-${{ hashFiles('history.json', 'refresh-history.mjs') }}-${{ github.run_id }}
+          restore-keys: |
+            nba-2026-v1-${{ hashFiles('history.json', 'refresh-history.mjs') }}-
+      - name: Refresh dates and completed team games
+        run: |
+          node refresh-schedule.mjs
+          node refresh-history.mjs
+      - name: Test the new edition
+        run: |
+          node build.mjs
+          node --test test*.mjs
+          mkdir public
+          cp index.html version.json public/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish validated site
+        id: publish
+        uses: actions/deploy-pages@v4

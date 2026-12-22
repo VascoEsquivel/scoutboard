@@ -7,8 +7,10 @@ function compareVersions(left,right){
 }
 async function showRelease(){
  const status=$('releaseStatus'), link=$('latestRelease'), pop=$('versionDialog');
- const rows=[['Team stats',dateText(D.boxDate,false,true)],['Positions',dateText(D.positionDate,false,true)],
-   ['Schedule',dateText(dates[0])+' – '+dateText(dates.at(-1),false,true)]];
+ const rows=[['Schedule',dateText(dates[0])+' – '+dateText(dates.at(-1),false,true)],
+   ['Calendar checked',dateText(D.date,false,true)+' ET'],
+   ...(D.history?[['Form through',dateText(D.history.through,false,true)]]:[]),
+   ['Team ratings through',dateText(D.boxDate,false,true)],['Positions through',dateText(D.positionDate,false,true)]];
  $('editionInfo').innerHTML=rows.map(([label,value])=>`<div><span>${label}</span><b>${value}</b></div>`).join('');
  status.textContent='Checking GitHub Pages…';
  status.classList.toggle('current',false);link.hidden=true;link.textContent='Open latest version';
@@ -24,7 +26,7 @@ async function showRelease(){
    if(!/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(version))throw Error('Unexpected release');
    const newer=compareVersions(version,VERSION);
    if(newer===0){
-     status.textContent='Up to date · v'+VERSION+' is live on GitHub Pages.';
+     status.textContent='App version v'+VERSION+' is current. Check the data dates below.';
      status.classList.toggle('current',true)
    }else if(newer>0){
      status.textContent='New version available · v'+version;
@@ -37,7 +39,7 @@ async function showRelease(){
 function applyBookmark(){
  const route=window.location.hash.slice(1);
  state=initial();
- if(['league','fantasy','saved'].includes(route)) state.scope=route;
+ if(['league','fantasy','saved','court','lock','form'].includes(route)) state.scope=route;
  else if(Object.hasOwn(bookmarkStats,route)){
    const key=bookmarkStats[route];
    state.p='FIVE';state.posCat=positionStats.indexOf(key)+1;
@@ -64,18 +66,19 @@ function renderLeaders(){
       .sort((a,b)=>b.v-a.v||a.t.localeCompare(b.t));
    const a=rated[0];
    if(!a)return `<span class="lead-na">${p} · No split</span>`;
-   const ties=rated.filter(x=>x.rank===a.rank).length;
+   const ties=league.filter(t=>E.rank(t,k,0,p)===a.rank).length;
    const rank=`${ties>1?'T':''}#${a.rank}`;
    const val=valueText(a.v,k),gap=liftText(a.lift);
-   const accessible=`${roles[p]} against ${full(a.t)}. ${a.opp?full(a.opp)+' on offense. ':''}${val} ${m[k][2]} per game, ${rank} allowed. NBA average ${valueText(a.avg,k)}. ${a.tier}.${ties>1?' '+ties+' defenses tied in this view.':''}`;
-   return `<button class="lead-item" ${pickAttrs(a)} aria-label="${accessible}" title="${accessible}" style="--club:${hue(a.t)}">
-      <span class="lead-side">${logo(a.t)}<span><b>${a.t}</b><em>${p}</em></span></span>
+   const accessible=`${a.opp?full(a.opp)+' · ':''}${roles[p]} against ${full(a.t)}. ${val} ${m[k][2]} per game, ${rank} allowed. NBA average ${valueText(a.avg,k)}. ${a.tier}.${ties>1?' '+ties+' defenses tied league-wide.':''}`;
+   const focus=a.opp||a.t;
+   return `<button class="lead-item" ${pickAttrs(a)} aria-label="${accessible}" title="${accessible}" style="--club:${hue(focus)}">
+      <span class="lead-side">${logo(focus)}<span><b>${focus}</b><em>${p}</em></span></span>
       <span class="lead-num"><b>${val}</b><small>${short}</small></span>
-      <span class="lead-note"><span>${rank} allowed</span><strong class="${a.lift>0?'warm':'cool'}">${gap}</strong></span>
+      <span class="lead-note"><span>${a.opp?'vs '+a.t+' · '+rank:rank+' allowed'}</span><strong class="${a.lift>0?'warm':'cool'}">${gap}</strong></span>
    </button>`
  }).join('');
  el.innerHTML=`<div class="lead-bar">
-  <h2>Most allowed <span>by position</span></h2>
+  <h2>${slate()||state.att?'Matchups':'Most allowed'} <span>by position</span></h2>
   <div class="lead-toggle" role="group" aria-label="Stat allowed by position">${['ast','stl','blk'].map(x=>`<button data-leader="${x}" aria-pressed="${x===k}">${m[x][1]}</button>`).join('')}</div>
   <span class="lead-cutoff">Season through ${dateText(D.positionDate)}</span>
   <button class="lead-link" data-compare-leaders aria-label="Compare ${m[k][2]} allowed across all five positions">Compare all 5 ${ico('next')}</button></div>

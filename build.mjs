@@ -1,6 +1,24 @@
 import {readFileSync as read, writeFileSync as write} from "node:fs";
+import {pathToFileURL} from 'node:url';
+import {validateSchedule} from './refresh-schedule.mjs';
+import {validateHistory} from './refresh-history.mjs';
 import assert from "node:assert/strict";
+// Tests that rely on exact December 19 rankings use the original bundled calendar.
+// Production always validates all three independent cutoff dates.
+export function assemble({fixture=false}={}){
 const data=JSON.parse(read('snapshot.json','utf8'));
+data.statsEdition=data.date;
+if(!fixture){
+  const ids=Object.keys(data.teams);
+  const schedule=validateSchedule(JSON.parse(read('schedule.json','utf8')),ids);
+  const history=validateHistory(JSON.parse(read('history.json','utf8')),ids);
+  assert.ok(history.through < schedule.date, 'Game history must end before the ET calendar edition');
+  data.date=schedule.date;
+  data.games=schedule.games;
+  data.calendarSource=schedule.source;
+  data.calendarFetchedAt=schedule.fetchedAt;
+  data.history=history;
+}
 const positions=JSON.parse(read('position.json','utf8'));
 const offense=JSON.parse(read('offense.json','utf8'));
 const recent=JSON.parse(read('offense_splits.json','utf8'));
@@ -49,10 +67,15 @@ const {version}=JSON.parse(read('version.json','utf8'));
 assert.match(version,/^\d+\.\d+\.\d+$/);
 const tpl=read("template.html","utf8").replaceAll('{{VERSION}}',version);
 const assets=files=>files.map(file=>read(file,'utf8')).join('\n');
-const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css']))
+const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css']))
 .replace('/*PAYLOAD*/',()=>embed(data)).replace('/*LOGOS*/',()=>embed(logos))
 .replace('/*ENGINE*/',()=>read('engine.js','utf8'))
-.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['roster-import.js','fantasy-engine.js','scoring.js','decision.js','fantasy.js','dashboard.js']))
+.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['roster-import.js','fantasy-engine.js','scoring.js','decision.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
 .replace('/*APP*/',()=>read('app.js','utf8'));
-write('index.html',final);
-console.log('Scoutboard v'+version+' · '+ids.length+' teams, '+Object.values(games).flat().length+' games, '+final.length+' characters');
+return final;
+}
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
+  const html=assemble();
+  write('index.html',html);
+  console.log('Built Scoutboard • '+html.length+' characters');
+}

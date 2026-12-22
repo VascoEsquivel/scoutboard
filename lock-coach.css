@@ -1,0 +1,66 @@
+/* Sleeve the form and its live result in the existing dashboard palette. */
+#lockView{--lc-pad:clamp(16px,1.85vw,27px);--lc-rule:1px solid var(--edge);font-size:.91rem;overflow-wrap:anywhere}
+#lockView :is(.lc-panel,.lc-head,.lc-rules){border:var(--lc-rule);border-radius:16px;background:var(--panel)}
+#lockView .lc-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:17px var(--lc-pad);background:linear-gradient(110deg,#1a1f27 44%,#33231f)}
+#lockView .lc-head strong{font:740 1.17rem/1.25 var(--display);letter-spacing:-.03em}
+#lockView p{font-size:.87rem;line-height:1.5;color:var(--mid);margin-top:5px}
+#lockView button{min-height:40px;padding:0 14px;border:var(--lc-rule);background:#1c212a;color:#d7dde6;border-radius:8px;font-size:.86rem;font-weight:625}
+#lockView button:hover{background:#292f3a;color:white}
+#lockView button[aria-pressed=true]{background:#43291e;border-color:#925332;color:#ffb788}
+#lockView .lc-head button{background:var(--orange);color:#211109;font-weight:710;border:none;flex-shrink:0}
+#lockView .lc-head button:hover{background:#ff955f}
+#lockView .lc-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr);gap:16px;align-items:start;margin:16px 0}
+#lockView .lc-block{padding:var(--lc-pad)}
+#lockView .lc-block+.lc-block{border-top:var(--lc-rule)}
+#lockView h2{font-size:1.29rem;line-height:1.28;font-weight:740}
+#lockView .lc-inputs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(90px,.55fr);gap:14px;align-items:end;margin:15px 0}
+#lockView :is(.lc-inputs,.lc-row)>*{min-width:0}
+#lockView :is(label,.lc-inputs span){font-size:.81rem;color:var(--mid);font-weight:570;display:block}
+#lockView :is(select,input[type=number],.lc-inputs b){display:block;width:100%;height:42px;border-radius:8px;background:#101319;border:1px solid #3a424e;color:var(--ink);font-size:1rem;padding:0 10px;margin-top:5px;font-weight:600}
+#lockView select{appearance:auto;-webkit-appearance:menulist;padding-right:3px}
+#lockView .lc-inputs b{display:flex;align-items:center;font-size:.89rem;background:none;border:0;padding:0;height:auto;min-height:42px}
+#lockView :is(select,input):hover{border-color:#697484}
+#lockView input:user-invalid{border-color:#ff9066}
+#lockView .lc-check{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer;color:#d4dae4;font-size:.86rem;font-weight:475}
+#lockView input[type=checkbox]{width:18px;height:18px;margin-top:1px;flex-shrink:0;accent-color:var(--orange);cursor:pointer}
+#lockView :is(.lc-time,.lc-alert){color:var(--hot);margin-top:12px}
+#lockView .lc-days{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+#lockView .lc-row{display:grid;grid-template-columns:minmax(105px,1.65fr) repeat(4,minmax(0,1fr));gap:10px;border-top:1px solid var(--line);align-items:center;margin-top:15px;padding-top:14px}
+#lockView .lc-row strong{font-size:.89rem;line-height:1.4}
+#lockView .lc-row small{display:block;color:var(--quiet);font-size:.79rem;font-weight:520;margin-top:2px}
+#lockView .lc-side{background:linear-gradient(149deg,#1a2027,#14181f 67%);box-shadow:0 3px 12px #04050721}
+#lockView :is(.lc-tag,h4){text-transform:uppercase;letter-spacing:.09em;font-weight:760;color:var(--quiet);font-size:.73rem;margin:0}
+#lockView .lc-goals{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0 15px}
+#lockView .lc-goals button{padding-inline:5px}
+#lockView .lc-hint{border-top:var(--lc-rule);margin-top:20px;padding-top:17px}
+#lockView h3{margin-top:20px;font-size:clamp(1.85rem,2.65vw,2.55rem);letter-spacing:-.045em;line-height:1.1;color:var(--mint)}
+#lockView .lc-values{display:grid;grid-template-columns:1fr 1fr;color:var(--mid);font-size:.82rem;line-height:1.3;margin:19px 0 10px}
+#lockView .lc-values span+span{border-left:1px solid #3b444d;padding-left:17px}
+#lockView .lc-values b{display:block;font:745 clamp(1.2rem,1.82vw,1.76rem)/1.35 var(--display);color:var(--ink);letter-spacing:-.035em}
+#lockView h4{margin:25px 0 10px}
+#lockView .lc-step{border-top:var(--lc-rule);padding-top:12px;font-size:.875rem}
+#lockView .lc-step+.lc-step{margin-top:13px}
+#lockView .lc-step strong{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
+#lockView .lc-step span{color:var(--mint)}
+#lockView .lc-step ul{list-style:none;color:var(--mid);margin:5px 0 0;padding:0;font-size:.85rem;line-height:1.7}
+#lockView .lc-rules{padding:0 var(--lc-pad)}
+#lockView summary{padding:15px 0;font-weight:630;cursor:pointer}
+#lockView summary::marker{color:var(--orange)}
+#lockView .lc-rules p{max-width:94ch;margin:0 0 14px}
+@media(max-width:970px){
+ #lockView .lc-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px){
+ #lockView .lc-head{flex-direction:column;align-items:flex-start}
+ #lockView .lc-grid{gap:12px;margin:12px 0}
+ #lockView .lc-inputs{grid-template-columns:minmax(0,1.7fr) minmax(82px,1fr);gap:11px}
+ #lockView .lc-inputs>:first-child:not(:only-child):has(select){grid-column:1/-1}
+ #lockView .lc-inputs>:only-child{grid-column:1/-1}
+ #lockView .lc-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+ #lockView .lc-row strong{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+ #lockView .lc-row input{padding-inline:6px}
+ #lockView button{min-height:44px}
+}
+@media(max-width:405px){
+ #lockView .lc-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

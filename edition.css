@@ -1,0 +1,42 @@
+/* Seven destinations stay visible without horizontally scrolling the header. */
+.bar .top{gap:clamp(16px,2.1vw,34px)}
+.bar .top nav{gap:clamp(14px,1.7vw,28px)}
+.bar .top nav button{font-size:.9rem;gap:6px;justify-content:center}
+.bar .top nav button:focus-visible{outline-offset:-2px}
+.bar .actions{gap:10px}
+.bar #season{display:none}
+#callout:not([hidden]){line-height:1.45;max-width:95ch}
+.fy-weeknote{line-height:1.5}
+.fy-strong .fy-close{color:#ffcd91;font-size:.75rem;font-weight:650}
+@media(max-width:1340px){
+ .bar .top nav button svg{display:none}
+ .bar .top nav{gap:clamp(12px,1.7vw,22px)}
+}
+@media(max-width:1160px){
+ .bar .actions :is(.soft,.plain){padding:0;width:36px;justify-content:center}
+ .bar .actions :is(.soft,.plain) span{display:none}
+}
+@media(max-width:990px){
+ .bar .top{display:grid;grid-template-columns:1fr auto;grid-template-rows:56px 43px;height:auto;gap:0}
+ .bar .top nav{grid-column:1/-1;grid-row:2;display:flex;gap:8px;justify-content:space-between;width:100%}
+ .bar .actions{grid-column:2;grid-row:1}
+ .bar .top nav button{font-size:.876rem}
+}
+@media(max-width:620px){
+ .bar .top{grid-template-rows:52px auto}
+ .bar .top nav{display:grid;grid-template-columns:repeat(12,1fr);gap:2px 4px;padding:0 0 8px}
+ .bar .top nav button{grid-column:span 3;height:39px;font-size:clamp(.74rem,3.2vw,.9rem);border-radius:7px;letter-spacing:-.01em}
+ .bar .top nav button:nth-child(n+5){grid-column:span 4}
+ .bar .top nav button[aria-pressed=true]{background:#35221b;color:#ffa475}
+ .bar .top nav button[aria-pressed=true]:after{display:none}
+ .bar .top nav #count{min-width:16px;padding:1px;font-size:.7rem}
+ .bar .top .actions{gap:5px}
+ .bar .top .brand-group{min-width:0}
+}
+@media(max-width:365px){
+ .bar .top .brand{font-size:1.03rem}
+ .bar .top .actions :is(.soft,.plain){width:31px}
+ .bar .top .brand svg{width:26px}
+ .bar .top .brand-group{gap:4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

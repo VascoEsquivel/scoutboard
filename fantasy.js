@@ -18,7 +18,7 @@ function fantasyManager(){
   const clean = text => String(text||'').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').trim().replace(/\s+/g,' ');
   const duplicate = (a,b) => a.team===b.team && a.name.normalize('NFKC').toLowerCase()===b.name.normalize('NFKC').toLowerCase();
   const valid = p => p && typeof p.name==='string' && clean(p.name) && clean(p.name).length<=64 && league.includes(p.team) && positions.includes(p.pos);
-  let roster=[], dayCount=7, key=metrics()[0], position='Any', shown=5, local=true, sequence=0, plan, modal, rows, editing;
+  let roster=[], dayCount=7, useWeek=true, key=metrics()[0], position='Any', shown=5, local=true, sequence=0, plan, modal, rows, editing;
   function player(p){
     return {name:clean(p.name),team:p.team,pos:p.pos,id:`p${++sequence}`};
   }
@@ -81,7 +81,8 @@ function fantasyManager(){
     const a=g.metric;
     const desc=`${dateText(d,true)}, ${gameAt(g)}, ${time(g.time)} ET${g.backToBack?', back-to-back':''}. ${a?`${number(a)} ${m[key][0]} allowed to ${a.p}, #${a.rank}, ${a.tier}`:'Unrated'}. See all categories.`;
     const pick=formats.active.weekly&&g.counted;
-    return `<button class="fy-game ${a?a.tier.toLowerCase():'neutral'}${pick?' fy-weekly':''}" data-f="game" data-v="${idx}" data-date="${d}" data-day="${day(d)}" title="${pick?'Best matchup this week. ':''}${desc}" aria-label="${pick?'Best matchup this week. ':''}${desc}">
+    const label=pick?(g.closeCall?g.closeCall+' among the games shown. ':plan.weekStart&&!plan.truncated?'Best matchup this week. ':'Best matchup among games shown for this week. '):'';
+    return `<button class="fy-game ${a?a.tier.toLowerCase():'neutral'}${pick?' fy-weekly':''}" data-f="game" data-v="${idx}" data-date="${d}" data-day="${day(d)}" title="${label}${desc}" aria-label="${label}${desc}">
       <b><small>${g.home?'vs':'@'} </small>${g.opp}${g.backToBack?'<sup>²</sup>':''}</b><span>${a?'#'+a.rank+'<i> · </i><em>'+number(a)+'</em>':'–'}</span></button>`;
   }
   function calendar(list,waivers){
@@ -99,7 +100,7 @@ function fantasyManager(){
           <span class="fy-gp">${r.games.length}<small> GP</small></span>
           <div class="fy-days">${games}</div>
           ${a?`<button class="fy-strong" data-f="game" data-v="${idx}" data-date="${g.date}">
-            ${tier(a)}<span><b>${day(g.date)} ${gameAt(g)}</b> · #${a.rank}</span><span>${number(a)} ${m[key][0]} <strong class="${a.tier.toLowerCase()}">${lift(a)}</strong></span></button>`:`<span class="fy-none">${r.games.length?'No split':'No games'}</span>`}
+            ${g.closeCall?'<span class="fy-close">'+g.closeCall+'</span>':tier(a)}<span><b>${day(g.date)} ${gameAt(g)}</b> · #${a.rank}</span><span>${number(a)} ${m[key][0]} <strong class="${a.tier.toLowerCase()}">${lift(a)}</strong></span></button>`:`<span class="fy-none">${r.games.length?'No split':'No games'}</span>`}
         </article>`;
       }).join('')}</div>`;
   }
@@ -137,16 +138,21 @@ function fantasyManager(){
   }
   function render(focus){
     const fmt=formats.active;
-    plan=engine.plan(roster,state.date,dayCount,key,fmt);
+    const fullWeek=fmt.weekly&&useWeek&&dayCount===7;
+    plan=engine.plan(roster,state.date,dayCount,key,{...fmt,fullWeek});
     rows=[];
     const picks=shortlist();
     const controls=picker('Fantasy stat',metrics().map(k=>tag(`<span>${m[k][1]}</span><b>${m[k][0]}</b>`,'stat',k,k===key)))+
-        picker('Calendar days',[1,3,7].map(n=>tag(`${n} day${n===1?'':'s'}`,'days',n,n===dayCount)));
-    const warns=plan.truncated?`<p class="fy-cutoff">${ico('calendar')} Only ${plan.dates.length} of ${dayCount} days covered. Saved schedule ends ${dateText(dates.at(-1))}.</p>`:'';
+        picker('Calendar days',[
+          ...[1,3,7].map(n=>tag(`${n} day${n===1?'':'s'}`,'days',n,!fullWeek&&n===dayCount)),
+          ...(fmt.weekly?[tag('Week','days','week',fullWeek)]:[])
+        ]);
+    const warns=plan.truncated?`<p class="fy-cutoff">${ico('calendar')} Only ${plan.dates.length} of ${dayCount} days covered. Saved schedule spans ${dateText(dates[0])} to ${dateText(dates.at(-1))}. Picks use available games only.</p>`:'';
     const legend=`<div class="fy-key"><div>${['Target','Watch','Neutral','Tough'].map(t=>tier({tier:t})).join('')}</div>
       <span>² Second night of a back-to-back</span></div>`;
     const help=`<p class="fy-explain">Each game shows opponent rank and ${m[key][0]} allowed to that position per game. #1 allows the most. Percentages compare to the 30-team average. Select a matchup for all six categories.</p>`;
-    const weekly=fmt.weekly?`<p class="fy-weeknote"><i></i> Best ${m[key][0]} matchup per player for each Monday–Sunday week shown. ${formats.id==='sleeper'?'Lock scores in Sleeper before the next tip.':''}</p>`:'';
+    const scope=fullWeek?`${dateText(plan.weekStart,true)} to ${dateText(plan.weekEnd,true)} ET. Includes earlier games.`:'Each week is limited to the dates shown.';
+    const weekly=fmt.weekly?`<p class="fy-weeknote"><i></i> ${scope} Best ${m[key][0]} matchup per player among games shown each week. ${formats.id==='sleeper'?'Check starter eligibility and lock in Sleeper before the next tip.':''}</p>`:'';
     const unavailable=key==='fp'&&plan.unratedPositions.length?`<p class="fy-cutoff">FP unavailable for ${plan.unratedPositions.join(', ')}. Ratings need complete data and a positive league average. Adjust the weights to reduce the turnover penalty.</p>`:'';
     host.innerHTML=`${scoringBar()}<div class="fy-controls">${controls}</div>${warns}${unavailable}${weekly}
       <div class="fy-panel">${overview()}${roster.length?priority()+legend+calendar(plan.rows,false)+help:''}</div>
@@ -267,7 +273,7 @@ function fantasyManager(){
         return save('Player removed.');
       case 'cancel':return modal.close();
       case 'import':return paste();
-      case 'days':dayCount=+v;break;
+      case 'days':useWeek=v==='week';dayCount=useWeek?7:+v;break;
       case 'stat':key=v;break;
       case 'pos':position=v;break;
       case 'more':shown=shown>=shortlist().length?5:shown+10;return render('[data-f="more"]');
@@ -301,7 +307,7 @@ function fantasyManager(){
     const ref=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');
     a.href=ref;
-    a.download=`Scoutboard_Fantasy_${state.date}_${plan.dates.length}d_${m[key][0]}.csv`;
+    a.download=`Scoutboard_Fantasy_${plan.weekStart||state.date}_${plan.dates.length}d_${m[key][0]}.csv`;
     document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(ref),2000);
   }
@@ -310,5 +316,5 @@ function fantasyManager(){
     if(e.target.id==='fy-format')formatChanged(formats.choose(e.target.value));
   });
   host.addEventListener('submit',submit);
-  return {render,exportCsv};
+  return {render,exportCsv,getRoster:()=>roster.map(player=>({...player})),getScoring:()=>formats.active};
 }

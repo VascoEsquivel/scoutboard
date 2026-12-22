@@ -23,9 +23,12 @@
   </div>
   <nav aria-label="Main navigation">
    <button data-scope="slate"><i data-icon="grid"></i>Matchups</button>
+   <button data-scope="form"><i data-icon="trend"></i>Form</button>
+   <button data-scope="court"><i data-icon="floor"></i>Court</button>
    <button data-scope="league"><i data-icon="list"></i>All teams</button>
    <button data-scope="fantasy"><i data-icon="jersey"></i>Fantasy</button>
-   <button data-scope="saved"><i data-icon="star"></i>Watchlist <span id="count" hidden></span></button>
+   <button data-scope="lock"><i data-icon="lock"></i>Lock-In</button>
+   <button data-scope="saved" aria-label="Watchlist"><i data-icon="star"></i>Saved <span id="count" hidden></span></button>
   </nav>
   <div class="actions"><span id="season"></span>
    <button id="notes" class="soft" title="Data and methodology" aria-label="Data and methodology"><i data-icon="help"></i><span>Guide</span></button>
@@ -51,6 +54,9 @@
   </div>
  </section>
  <div id="callout" hidden></div>
+ <section id="formView" aria-label="Team production and opponent allowances" hidden></section>
+ <section id="courtView" aria-label="Interactive position comparison" hidden></section>
+ <section id="lockView" aria-label="Sleeper Lock-In decision" hidden></section>
  <section id="fantasy" aria-label="Fantasy roster and matchup planner" hidden></section>
  <section id="insights" aria-label="Recommended matchups"></section>
  <section id="leaders" aria-label="Most allowed by position" hidden></section>
@@ -85,10 +91,10 @@
   <div id="releaseStatus" role="status" aria-live="polite"></div>
   <a id="latestRelease" href="https://vascoesquivel.github.io/scoutboard/" hidden>Open latest version</a>
   <h3>What’s new</h3>
-  <p>Compare assists, steals and blocks across all five positions. Plan a fantasy lineup with 12 scoring formats, weekly matchup picks and a roster saved in this browser.</p>
+  <p>Compare all five roles on Court. Check both offenses in Form. Plan a full scoring week and test whether to keep a completed starter score in Lock-In.</p>
   <h3>Data coverage</h3>
   <div id="editionInfo"></div>
-  <p>The site version tracks software changes. Stats refresh when a new data snapshot is published.</p>
+  <p>Software and data update separately. Form uses completed games from ESPN. The ratings and Court use the team, tracking and position snapshots listed above.</p>
   <a href="https://github.com/VascoEsquivel/scoutboard/commits/main/" target="_blank" rel="noopener noreferrer">View GitHub history</a>
  </div>
 </dialog>

@@ -215,7 +215,36 @@ test('missing league values, malformed weights and favorable turnovers never get
   assert.ok(rows.find(r => r.player.pos === 'PF').best.metric);
 });
 
-test('weekly choices keep every scheduled game but count only the strongest game per Monday–Sunday week', () => {
+test('full week includes Monday through Sunday around the selected Tuesday', () => {
+  const week = F.plan(roster, '2026-12-22', 7, 'fp', {weekly: true, fullWeek: true, weights});
+  assert.equal(week.weekStart, '2026-12-21');
+  assert.equal(week.weekEnd, '2026-12-27');
+  assert.equal(week.truncated, false);
+  assert.deepEqual([...week.dates], [21, 22, 23, 24, 25, 26, 27].map(day => '2026-12-' + day));
+  const slot = week.rows.find(r => r.player.id === 'BKN-PF');
+  assert.equal(slot.best.date, '2026-12-26');
+  assert.equal(slot.best.opp, 'NOP');
+  assert.deepEqual([...slot.countedGames], [slot.best]);
+});
+
+test('the weekly planner distinguishes exact ties from input precision in Sleeper points', () => {
+  const scoring = {pts:.5,reb:1,ast:1,pm:.5,stl:2,blk:2,tov:-1};
+  const {rows} = F.plan(roster, '2026-12-22', 7, 'fp', {weekly:true, fullWeek:true, weights:scoring});
+  assert.equal(rows.filter(row=>row.best.closeCall).length,42);
+  assert.equal(rows.filter(row=>row.best.closeCall==='Tied').length,15);
+  assert.equal(rows.find(row=>row.player.id==='DAL-PG').best.closeCall,'Close call');
+  assert.equal(rows.find(row=>row.player.id==='BKN-PF').best.closeCall,undefined);
+});
+
+test('partial full week preserves calendar boundaries and flags missing coverage', () => {
+  const week = F.plan(roster, '2026-12-19', 7, 'fp', {weekly: true, fullWeek: true, weights});
+  assert.equal(week.weekStart, '2026-12-14');
+  assert.equal(week.weekEnd, '2026-12-20');
+  assert.equal(week.truncated, true);
+  assert.deepEqual([...week.dates], Object.keys(data.games).filter(d => d >= week.weekStart && d <= week.weekEnd).sort());
+});
+
+test('weekly choices keep every scheduled game but count only the strongest game per Monday-Sunday week', () => {
   const d = structuredClone(data);
   const [team, easy, hard, next] = ids;
   for (const t of ids) Object.assign(d.dv[t].PG, {pts: 20, reb: 0, ast: 0, pm: 0, stl: 0, blk: 0, tov: 0});

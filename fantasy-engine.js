@@ -1,3 +1,7 @@
+// A difference can inherit up to two half-units of source rounding for each term.
+function positionPrecision(key, weights) {
+  return key==='fp' ? Object.values(weights||{}).reduce((sum,w)=>sum+Math.abs(w),0)*.1 : .1;
+}
 // Schedule-only planning. Every value belongs to the entire opposing position.
 function createFantasyEngine(data, scout) {
   const categories = ['ast', 'stl', 'blk', 'reb', 'pm', 'pts'];
@@ -110,11 +114,15 @@ function createFantasyEngine(data, scout) {
     const span = [1, 3, 7].includes(Number(days)) ? Number(days) : 0;
     const points = fantasyPoints(config?.weights);
     const weekly = config?.weekly === true;
+    const fullWeek = config?.fullWeek === true && span === 7;
+    const start = fullWeek && shift(date, 0)
+      ? shift(date, -((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7))
+      : date;
     const selected = categories.includes(key) || (key === 'fp' && points);
     const dates = [];
     const schedule = new Map();
     for (let d = 0; d < span; d++) {
-      const label = shift(date, d);
+      const label = shift(start, d);
       const slate = calendar.get(label);
       if (!slate) continue;
       dates.push(label); // A verified day with no games still counts.
@@ -134,6 +142,17 @@ function createFantasyEngine(data, scout) {
         return {...game, metric, metrics, counted: !weekly};
       });
       const countedGames = weekly ? weeklyPicks(games) : games;
+      if (weekly) {
+        const monday = g=>shift(g.date,-((new Date(g.date+'T00:00:00Z').getUTCDay()+6)%7));
+        for (const lead of countedGames) {
+          const next = games.filter(g=>g!==lead&&g.metric&&monday(g)===monday(lead))
+            .sort((a,b)=>b.metric.score-a.metric.score)[0];
+          if (next) {
+            const gap = Math.abs(lead.metric.v-next.metric.v);
+            if (gap<=positionPrecision(key,config.weights)+1e-8) lead.closeCall=gap<1e-8?'Tied':'Close call';
+          }
+        }
+      }
       let best = null, targets = 0, watches = 0, neutral = 0, tough = 0, unrated = 0;
       for (const game of countedGames) {
         game.counted = true;
@@ -163,6 +182,7 @@ function createFantasyEngine(data, scout) {
       }
     }
     return {dates, truncated: !span || dates.length < span, rows, streamers: streamers.sort(compare),
+      ...(fullWeek ? {weekStart: shift(start, 0), weekEnd: shift(start, 6)} : {}),
       unratedPositions: points?.unrated ?? []};
   }
   return {plan};

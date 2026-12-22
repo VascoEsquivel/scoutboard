@@ -1,0 +1,231 @@
+/* Court uses the site's allowance scale. Positive and negative values keep their signs. */
+#courtView {
+  --ct-pad:clamp(15px,1.6vw,23px);
+  --ct-hot:#ffae7c;
+  --ct-cool:#80e2cb;
+  font-variant-numeric:tabular-nums;
+}
+#courtView .ct-more {color:var(--ct-hot)}
+#courtView .ct-less {color:var(--ct-cool)}
+#courtView :where(.ct-controls,.ct-match,.ct-match label,.ct-opponent,.ct-match button,.ct-metrics,.ct-key,.ct-title,.ct-numbers,.ct-range) {
+  display:flex;align-items:center;
+}
+#courtView :is(.ct-controls,.ct-range,.ct-title) {justify-content:space-between;gap:12px}
+#courtView .ct-match {gap:15px;font-size:.91rem}
+#courtView .ct-match label {
+  position:relative;height:46px;min-width:0;width:264px;
+  border:1px solid var(--edge);border-radius:10px;background:var(--panel);
+}
+#courtView .ct-match img {width:29px;height:29px;flex:none}
+#courtView .ct-match svg {
+  width:17px;height:17px;fill:none;stroke:currentColor;
+  stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;
+}
+#courtView .ct-match label :is(img,svg) {position:absolute;pointer-events:none}
+#courtView .ct-match label img {left:10px}
+#courtView .ct-match label svg {right:10px;color:var(--mid)}
+#courtView .ct-match select {padding-inline:47px 29px;border-radius:inherit;font-weight:660}
+#courtView .ct-match label:not(:has(img)) select {padding-left:12px}
+#courtView .ct-opponent {gap:7px;color:var(--mid);font-size:.84rem}
+#courtView .ct-opponent b {color:var(--ink);font-size:.94rem}
+#courtView .ct-match button {
+  justify-content:center;gap:7px;min-height:42px;padding:0 7px;border-radius:9px;
+  font-size:.835rem;color:var(--mid);white-space:nowrap;
+}
+#courtView .ct-match button svg {color:var(--hot)}
+#courtView .ct-metrics {
+  padding:4px;gap:2px;border:1px solid var(--edge);border-radius:10px;background:var(--panel);
+}
+#courtView .ct-metrics button {
+  min-height:36px;padding:0 clamp(10px,1.08vw,16px);border-radius:7px;
+  font-size:.87rem;font-weight:620;color:var(--mid);
+}
+#courtView .ct-metrics button span+span {display:none}
+#courtView :is(.ct-match button,.ct-match label,.ct-metrics button):hover:not(:disabled) {background:#252a34;color:white}
+#courtView .ct-metrics button[aria-pressed=true] {background:#492c1f;color:#ffb486;box-shadow:inset 0 0 0 1px #905238}
+#courtView .ct-metrics button:disabled {color:#8992a2;text-decoration:line-through}
+#courtView button:focus-visible {outline:2px solid #fff;outline-offset:1px}
+#courtView .ct-fallback {font-size:.85rem;color:var(--mid);margin-top:12px}
+
+#courtView :is(.ct-panel,.ct-empty,.ct-week) {
+  background:var(--panel);border:1px solid var(--edge);border-radius:16px;
+  margin-top:16px;box-shadow:0 4px 16px #0002;
+}
+#courtView .ct-panel {
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  align-items:center;padding:var(--ct-pad);gap:clamp(18px,2.4vw,35px);
+  background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--ct-team) 10%,transparent),transparent 66%),var(--panel);
+}
+#courtView .ct-map {min-width:0;container-type:inline-size}
+#courtView .ct-floor {
+  position:relative;isolation:isolate;width:100%;aspect-ratio:10/7;overflow:hidden;
+  background:#192432;
+  background:radial-gradient(ellipse at 50% 16%,color-mix(in srgb,var(--ct-team) 28%,#1b2532),transparent 85%),
+    linear-gradient(145deg,#222b36,#151f2a 60%,#111923);
+  border:1px solid #ffffff21;border-radius:12px;box-shadow:inset 0 3px 24px #0004;
+}
+#courtView .ct-floor>svg {position:absolute;inset:0;width:100%;height:100%;color:#ebf5ff62}
+#courtView .ct-lane {fill:color-mix(in srgb,var(--ct-team) 24%,#141a21)}
+#courtView .ct-floor>img {
+  position:absolute;top:48.5%;left:50%;transform:translate(-50%,-50%);
+  width:15%;height:22%;opacity:.8;filter:drop-shadow(0 3px 4px #1117);pointer-events:none;
+}
+#courtView .ct-floor button {
+  position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+  min-width:clamp(63px,16cqw,106px);min-height:clamp(47px,11.5cqw,75px);padding:5px;
+  background:#10161fee;border:1px solid #a8b3c780;border-radius:clamp(9px,2cqw,14px);
+  box-shadow:0 4px 12px #0004;line-height:1.08;
+}
+#courtView .ct-floor button.ct-more {background:#30221ff5;border-color:#eaaa7fa6}
+#courtView .ct-floor button.ct-less {background:#112b2bf5;border-color:#79d3bda6}
+#courtView .ct-floor button span {font-size:clamp(.69rem,2.38cqw,.93rem);color:#f6f7fd;font-weight:740;letter-spacing:.06em}
+#courtView .ct-floor button b {font:745 clamp(.923rem,3.72cqw,1.58rem)/1.07 var(--display);letter-spacing:-.036em}
+#courtView .ct-floor button[aria-pressed=true] {
+  background:#fbfaf6;border-color:white;box-shadow:0 0 0 3px var(--orange),0 4px 16px #0007;color:#17191e;
+}
+#courtView .ct-floor button[aria-pressed=true] span {color:inherit}
+#courtView .ct-floor button:hover {border-color:white;box-shadow:0 0 0 2px #ff975e,0 4px 16px #0006}
+#courtView .ct-floor button:focus-visible {outline-offset:5px}
+#courtView [data-court="role-PG"] {left:50%;top:79%}
+#courtView [data-court="role-SG"] {left:17%;top:59%}
+#courtView [data-court="role-SF"] {left:83%;top:59%}
+#courtView [data-court="role-PF"] {left:68%;top:28%}
+#courtView [data-court="role-C"] {left:32%;top:28%}
+#courtView .ct-key {
+  justify-content:center;flex-wrap:wrap;gap:4px 16px;margin-top:13px;
+  color:var(--mid);font-size:.81rem;
+}
+#courtView .ct-key span:not(:last-child) {font-weight:640}
+
+#courtView .ct-detail {min-width:0;container-type:inline-size}
+#courtView .ct-title p {color:var(--mid);font-size:.82rem;font-weight:540}
+#courtView .ct-title h2 {font-size:clamp(1.18rem,5.25cqw,1.89rem);font-weight:730;line-height:1.16;margin-top:4px;text-wrap:balance}
+#courtView .ct-title strong {font:770 clamp(1.72rem,8.6cqw,3.12rem)/1 var(--display);letter-spacing:-.055em}
+#courtView .ct-numbers {margin:clamp(13px,3.3cqw,20px) 0 12px}
+#courtView .ct-numbers>div {display:grid;flex:1;gap:4px}
+#courtView .ct-numbers>div+div {padding-left:clamp(10px,4cqw,24px);border-left:1px solid var(--edge)}
+#courtView .ct-numbers b {font:735 clamp(1.26rem,5.3cqw,1.79rem)/1.1 var(--display);letter-spacing:-.035em}
+#courtView .ct-numbers span {font-size:clamp(.71rem,3.1cqw,.845rem);color:var(--mid)}
+#courtView .ct-context {font-size:clamp(.82rem,3.3cqw,.92rem);color:#d5dbe6;line-height:1.45;min-height:2.9em;text-wrap:pretty}
+#courtView table {font-size:clamp(.79rem,3.3cqw,.917rem);margin-top:10px;text-align:right}
+#courtView :is(th,td) {padding:clamp(4px,1.1cqw,7px) 4px;border-top:1px solid #ffffff11}
+#courtView th {font-weight:560}
+#courtView th:first-child {text-align:left;padding-left:6px}
+#courtView thead th {color:var(--quiet);font-size:.89em;border:0}
+#courtView td:nth-child(2) {font-weight:670}
+#courtView td:nth-child(3) {color:var(--mid)}
+#courtView .ct-selected {background:#ffffff0b;box-shadow:inset 2px 0 var(--orange)}
+#courtView td:last-child {width:43%;font-weight:650}
+#courtView td>div {display:grid;grid-template-columns:minmax(0,1fr) 4.45em;align-items:center;gap:4px}
+#courtView td span {
+  display:block;position:relative;height:5px;border-radius:4px;background:#ffffff0c;margin-left:10%;
+}
+#courtView td span:before {content:"";position:absolute;left:50%;top:-3px;width:1px;height:11px;background:#9ca5b5}
+#courtView td i {display:block;position:absolute;left:50%;height:100%;border-radius:1px;background:currentColor}
+#courtView td.ct-less i {left:auto;right:50%}
+
+#courtView .ct-week {padding:calc(var(--ct-pad) - 4px) var(--ct-pad)}
+#courtView :is(.ct-range,.ct-empty) h2 {font-size:1.12rem;line-height:1.4;letter-spacing:-.022em}
+#courtView .ct-range h2 span {font-size:.9rem;font-weight:560;color:var(--mid);letter-spacing:0;margin-left:10px}
+#courtView .ct-range p {color:var(--mid);font-size:.84rem}
+#courtView .ct-days {margin:12px 0 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#courtView .ct-days>* {
+  display:flex;flex-direction:column;align-items:center;min-height:92px;border-radius:10px;
+  border:1px solid var(--edge);padding-block:8px;gap:3px;font-size:.87rem;
+}
+#courtView .ct-days>div {color:var(--quiet);font-size:.81rem}
+#courtView .ct-days>div span+span {margin:auto 0}
+#courtView .ct-days>.ct-unknown {
+  border-style:dashed;background:repeating-linear-gradient(135deg,#ffffff02 0 4px,transparent 4px 8px);
+}
+#courtView .ct-days span:first-child {font-weight:500;color:var(--mid);font-size:.81rem}
+#courtView .ct-days button {background:var(--raised);font-weight:665}
+#courtView .ct-days button span+span {display:flex;align-items:center;justify-content:center;gap:5px}
+#courtView .ct-days img {height:22px;width:22px}
+#courtView .ct-days button:hover {border-color:var(--hot)}
+#courtView .ct-days button[aria-pressed=true] {border-color:var(--orange);background:#2d211d}
+#courtView .ct-days button>b {font-size:.96rem}
+#courtView .ct-compare {font-size:.87rem;margin-top:12px;color:var(--mid);line-height:1.48;text-wrap:pretty}
+#courtView .ct-compare b {color:var(--ink);margin-right:8px}
+#courtView .ct-foot {font-size:.81rem;color:var(--quiet);margin:13px 2px 0;line-height:1.55}
+#courtView .ct-empty {padding:32px var(--ct-pad);text-align:center}
+#courtView .ct-empty button {color:var(--hot);min-height:42px;margin-top:8px}
+
+@media (max-width:1180px) {
+  #courtView .ct-metrics button span:first-child {display:none}
+  #courtView .ct-metrics button span+span {display:inline}
+  #courtView .ct-match {gap:10px}
+  #courtView .ct-panel {grid-template-columns:1fr 1fr}
+}
+@media (max-width:960px) {
+  #courtView .ct-match button span {display:none}
+  #courtView .ct-match button {min-width:40px;border:1px solid var(--edge)}
+  #courtView .ct-metrics button {font-size:.81rem;padding-inline:8px}
+  #courtView .ct-match {gap:7px}
+  #courtView .ct-match label {font-size:.85rem}
+  #courtView .ct-opponent {gap:4px}
+  #courtView .ct-key span:last-child {flex-basis:100%;text-align:center}
+  #courtView .ct-days {gap:5px}
+}
+@media (max-width:790px) {
+  #courtView .ct-controls {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  #courtView .ct-match {gap:16px}
+  #courtView .ct-match label {flex:1;width:auto;font-size:1rem}
+  #courtView .ct-match button {padding:0 12px}
+  #courtView .ct-match button span {display:inline}
+  #courtView .ct-metrics button {flex:1;min-width:0;padding:0;min-height:39px}
+  #courtView .ct-panel {grid-template-columns:minmax(0,1fr);gap:16px}
+  #courtView .ct-map {width:min(100%,530px);margin:auto}
+  #courtView .ct-key {margin-top:10px}
+  #courtView .ct-key span:last-child {flex-basis:auto}
+  #courtView .ct-detail {padding-top:15px;border-top:1px solid var(--edge)}
+  #courtView .ct-context {min-height:0}
+  #courtView .ct-range {align-items:flex-start;flex-direction:column;gap:3px}
+}
+@media (max-width:620px) {
+  #courtView {--ct-pad:12px}
+  #courtView :is(.ct-panel,.ct-week) {margin-top:12px;border-radius:13px}
+  #courtView .ct-match {gap:8px}
+  #courtView .ct-match button {padding:0}
+  #courtView .ct-match button span {display:none}
+  #courtView .ct-match label {font-size:.875rem}
+  #courtView .ct-key {font-size:.77rem}
+  #courtView .ct-title h2 {letter-spacing:-.03em}
+  #courtView .ct-days {margin-top:9px;gap:3px}
+  #courtView .ct-days>* {border-radius:7px;gap:5px;padding:6px 0;min-height:96px}
+  #courtView .ct-days :is(span:first-child,button,button>b,.ct-unknown,.ct-off) {font-size:clamp(.69rem,2.6vw,.8rem);line-height:1.2}
+  #courtView .ct-days span:first-child b {display:block}
+  #courtView .ct-days button span+span {flex-direction:column;gap:4px}
+  #courtView .ct-days img {width:20px;height:20px}
+  #courtView .ct-week {padding:12px 8px}
+  #courtView .ct-range h2 {font-size:1rem}
+  #courtView .ct-range h2 span {font-size:.8rem}
+  #courtView .ct-range p {font-size:.777rem}
+  #courtView .ct-compare {font-size:.82rem;line-height:1.5}
+  #courtView .ct-compare b {display:block;margin-bottom:3px}
+}
+@media (max-width:455px) {
+  #courtView .ct-panel {padding:9px}
+  #courtView .ct-key span:last-child {flex-basis:100%}
+  #courtView .ct-floor {min-height:209px}
+  #courtView .ct-match label {font-size:.84rem}
+  #courtView .ct-match select {padding-inline:39px 23px}
+  #courtView .ct-match label img {left:7px}
+  #courtView .ct-match img {width:25px;height:25px}
+  #courtView .ct-match label svg {right:5px}
+  #courtView .ct-metrics button {font-size:.77rem}
+  #courtView td:last-child {width:36%}
+  #courtView :is(th,td) {padding-inline:2px}
+  #courtView .ct-days {gap:2px}
+  #courtView .ct-days button {letter-spacing:-.025em}
+}
+@media (max-width:380px) {
+  #courtView .ct-opponent img {display:none}
+  #courtView .ct-metrics button {font-size:.72rem}
+  #courtView .ct-days :is(span:first-child,button,button>b,.ct-unknown,.ct-off) {font-size:.655rem}
+  #courtView .ct-days button>b {letter-spacing:-.065em}
+  #courtView .ct-numbers>div+div {padding-left:7px}
+}
+@media print {
+  #courtView :is(.ct-panel,.ct-week) {break-inside:avoid}
+}

@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+import {assemble} from './build.mjs';
+const html = assemble({fixture:true});
 const shell = html.split('<body>')[1].split('<script')[0];
 const script = html.split('<script>')[1].split('</script>')[0];
 const jsonText = id => html.split('id="'+id+'" type="application/json">')[1].split('</script>')[0];
@@ -33,7 +34,7 @@ test('release badge and numeric version comparison match the public version file
   assert.ok(!html.includes('{{VERSION}}'));
 });
 
-function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00') {
+function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00', payload=source) {
   const nodes = new Map(), staticNodes=[], listeners = new Map(), exports=[];
   const storageAccess = () => { if(!storage)throw new Error('Local storage off'); return storage };
   let csvBlob;
@@ -95,7 +96,7 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00') {
     const el=new Node(tag,a);staticNodes.push(el);
     if(a.id){assert.ok(!nodes.has(a.id),'duplicate '+a.id);nodes.set(a.id,el)}
   }
-  for(const id of ['payload','logos']){const el=new Node('script',{id});el.textContent=jsonText(id);nodes.set(id,el)}
+  for(const id of ['payload','logos']){const el=new Node('script',{id});el.textContent=id==='payload'?JSON.stringify(payload):jsonText(id);nodes.set(id,el)}
   const $=k=>{assert.ok(nodes.has(k),'Missing id '+k);return nodes.get(k)};
   const doc = {
     getElementById:$,
@@ -133,7 +134,7 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00') {
   const rows=()=>Array.from($('tableBox').innerHTML.matchAll(/class="teamline" data-open="(\w+)"/g),r=>r[1]);
   const sorted=()=>appState().state.sort;
   const verify=()=>{
-    for(const id of ['leaders','fantasy','insights','tableBox','drawerInner','guideContent','facts','tabs','windows','empty']) {
+    for(const id of ['courtView','formView','lockView','leaders','fantasy','insights','tableBox','drawerInner','guideContent','facts','tabs','windows','empty']) {
       const part=$(id).innerHTML;
       assert.ok(!/undefined|NaN|Infinity|\uFFFD|#null/.test(part),'Bad rendering in '+id+': '+text(part).slice(0,140));
     }
@@ -165,6 +166,27 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00') {
     pin:t=>click('tableBox','pin',t)
   };
 }
+
+test('current release renders three independent views and preserves the selected date',()=>{
+  const real=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  assert.ok(real===assemble(),'Regenerate index.html from the current release sources');
+  const live=JSON.parse(real.split('id="payload" type="application/json">')[1].split('</script>')[0]);
+  assert.ok(live.history.through<live.date);
+  assert.equal(Object.keys(live.games).length,21);
+  const day=Object.keys(live.games).find(d=>live.games[d].length);
+  const store=new Map([['scoutboard.roster.v1',JSON.stringify([{name:'<Local guard>',team:'BKN',pos:'PG'}])]]);
+  const b=boot(store,day+'T17:30:00Z',live);
+  for(const [scope,pattern] of [['form',/fm-match/],['court',/ct-panel/],['lock',/&lt;Local guard&gt;/]]){
+    b.setScope(scope);b.verify();
+    assert.equal(b.appState().state.date,day);
+    assert.equal(b.$('calendar').hidden,false);
+    assert.ok(b.$('board').hidden&&b.$('export').hidden);
+    for(const other of ['form','court','lock'])assert.equal(b.$(other+'View').hidden,other!==scope);
+    assert.match(b.$(scope+'View').innerHTML,pattern);
+  }
+  b.setScope('fantasy');b.verify();assert.equal(b.$('export').hidden,false);
+  b.setScope('slate');b.verify();assert.equal(b.$('board').hidden,false);
+});
 
 test('packaged dashboard data, logos, samples and default recommendations',()=>{
   assert.equal(ids.length,30);
@@ -511,7 +533,11 @@ test('fantasy shows an escaped local roster, handles days off and keeps saved te
   assert.match(b.$('fantasy').innerHTML,/&lt;Guard&gt; &amp; Co/);
   assert.doesNotMatch(b.$('fantasy').innerHTML,/<Guard>/);
   assert.match(b.$('fantasy').innerHTML,/data-date="2026-12-19"/);
+  assert.match(b.$('fantasy').innerHTML,/Only 2 of 7 days covered/);
+  assert.doesNotMatch(b.$('fantasy').innerHTML,/Best matchup this week\./);
   b.select('date','2026-12-24');b.verify();
+  assert.match(b.$('fantasy').innerHTML,/Mon, Dec 21 to Sun, Dec 27 ET/);
+  assert.doesNotMatch(b.$('fantasy').innerHTML,/days covered/);
   assert.match(b.$('fantasy').innerHTML,/Dec 24, off day/);
   assert.ok(b.$('empty').hidden&&b.$('insights').hidden&&b.$('leaders').hidden);
   b.setScope('slate');assert.ok(b.$('fantasy').hidden&&!b.$('empty').hidden);

@@ -68,9 +68,9 @@ function decisionNote(r, g, format) {
       return note(`Tied for ${label}`, scope,
         `${fixture(g)} and ${fixture(rival)} have the same average for opposing ${position.toLowerCase()} (${a.v.toFixed(1)} ${label}).`);
     }
-    if (gap < .005) {
+    if (gap <= positionPrecision(a.k, format.weights) + 1e-8) {
       return note(`${label} too close to call`, scope,
-        `${fixture(g)} and ${fixture(rival)} differ by less than 0.01 ${label} for ${position.toLowerCase()}.`);
+        `${fixture(g)} and ${fixture(rival)} differ by ${gap < .005 ? 'less than 0.01' : gap.toFixed(2)} ${label} for ${position.toLowerCase()}. Rounding alone could explain this gap. Check minutes and availability.`);
     }
     const gain = a.k === 'fp' ? contributions(first, second)[0] : null;
     const driver = gain?.fp > 0 ? ` ${explain(gain).replace(/^./, c => c.toUpperCase())}.` : '';

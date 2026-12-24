@@ -13,7 +13,7 @@ const points = {name: 'Sleeper', weights: {pts: .5, ast: 1, reb: 1, pm: .5, stl:
 const categories = {name: 'Categories', weights: null};
 const text = html => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
-function mount(data = D) {
+function mount(data = D, onScoring) {
   const listeners = {}, calls = [];
   let focused, format;
   const host = {
@@ -29,6 +29,7 @@ function mount(data = D) {
   };
   const board = make(host, data, {
     onDate(iso) { calls.push(iso); board.render(iso, format) },
+    onScoring,
     logos: {CHA: 'data:image/svg+xml;base64,PHN2Zy8+'}
   });
   assert.equal(host.innerHTML, '', 'lazy until first render');
@@ -50,7 +51,7 @@ function mount(data = D) {
       const disabled = button(id).includes(' disabled');
       focused = undefined;
       listeners.click({target: {closest: () => ({disabled, dataset: {court: id}})}});
-      if (!disabled) assert.equal(focused, `data-court="${id}"`);
+      if (!disabled && id!=='scoring') assert.equal(focused, `data-court="${id}"`);
     }
   };
 }
@@ -72,7 +73,10 @@ test('every team faces the other defense and switching sides reverses the compar
       const values = Object.values(D.dv).map(team => team.PG.ast);
       const avg = values.reduce((sum, x) => sum + x, 0) / 30;
       const rank = values.filter(x => x > v).length + 1;
-      assert.ok(ui.text.includes(`${v.toFixed(1)} AST vs ${opp} ${avg.toFixed(2)} NBA average #${rank} `));
+      const tied = values.filter(x => x === v).length;
+      const suffix = (rank >= 11 && rank <= 13) ? 'th' : ['th','st','nd','rd'][rank%10] || 'th';
+      const position = tied>1 ? `Tied ${rank}${suffix} Places ${rank}–${rank+tied-1} of 30` : `#${rank} ${opp} rank of 30`;
+      assert.ok(ui.text.includes(`${v.toFixed(1)} AST vs ${opp} ${avg.toFixed(2)} NBA average ${position}`), `${opp} rank`);
       assert.match(ui.button('role-PG'), /aria-pressed="true"/);
       assert.match(ui.button('date-' + date), /aria-pressed="true"/);
     }
@@ -102,7 +106,70 @@ test('TOR changes leaders across positions and stats, preserving the chosen date
     assert.ok(ui.text.includes(`${D.dv.MEM.SG[k].toFixed(1)} ${k === 'pm' ? '3PM' : k.toUpperCase()} vs MEM`));
   }
   ui.click('date-2026-12-22');
-  assert.match(ui.text, /Their FP total is 2.8% below average/);
+  assert.match(ui.text, /Opposite directions Sleeper AST \+17.5% FP −2.8% View FP/);
+  ui.click('compare');
+  assert.match(ui.button('metric-fp'), /aria-pressed="true"/);
+  assert.match(ui.text, /AST \+17.5% FP −2.8% View AST/);
+  ui.click('compare');
+  assert.match(ui.button('metric-ast'), /aria-pressed="true"/);
+});
+
+test('share chart uses the five separate position rows for one defense and holds its category on role changes', () => {
+  const data = structuredClone(D);
+  // PG assists are unusually low but overall FP is high. SG has the reverse
+  // combination in another category, so an auto-select would switch stats.
+  for (const row of Object.values(data.dv)) {
+    for (const p of ['PG','SG','SF','PF','C']) Object.assign(row[p], {ast:5, pts:20, stl:2, reb:6, pm:1, blk:1, tov:2});
+  }
+  Object.assign(data.dv.WAS.PG, {ast:2,pts:40});
+  Object.assign(data.dv.WAS.SG, {pts:4,blk:3});
+  data.box.WAS.windows[0].ast = 999;
+  let jumped = 0;
+  const ui = mount(data, () => jumped++);
+  ui.render('2026-12-22');
+  ui.choose('TOR');
+  ui.click('role-PG');
+  assert.match(ui.text,/AST share vs WAS PG 2.0 of 22.0 per game/);
+  assert.match(ui.button('share-PG'), /aria-pressed="true"[^>]*9\.1% of AST against WAS/);
+  ui.click('share-SG');
+  assert.match(ui.text,/AST share vs WAS SG 5.0 of 22.0 per game/);
+  assert.match(ui.button('share-SG'), /aria-pressed="true"[^>]*22\.7% of AST/);
+  assert.match(ui.button('role-SG'), /aria-pressed="true"/);
+  assert.match(ui.button('metric-fp'), /aria-pressed="true"/);
+  ui.click('scoring');
+  assert.equal(jumped,1);
+});
+
+test('a missing position or zero denominator suppresses shares while preserving other metrics', () => {
+  for (const missing of [true,false]) {
+    const data=structuredClone(D);
+    if(missing) delete data.dv.WAS.PF.ast;
+    else for(const line of Object.values(data.dv.WAS)) line.ast=0;
+    const ui=mount(data);
+    ui.render('2026-12-22', categories);
+    ui.choose('TOR');
+    ui.click('role-PG');
+    ui.click('metric-ast');
+    assert.match(ui.text,/Share unavailable\. AST needs all five positions and a positive total against WAS/);
+    assert.doesNotMatch(ui.html,/data-court="share-|NaN|Infinity|undefined/);
+    ui.click('metric-reb');
+    assert.match(ui.text,/REB share vs WAS PG/);
+  }
+});
+
+test('small FP gaps do not claim a decisive winner or opposite directions within rounding', () => {
+  const data=structuredClone(D);
+  for(const row of Object.values(data.dv)) Object.assign(row.PG,{ast:5,pts:25,reb:6,pm:2,stl:1,blk:1,tov:2});
+  Object.assign(data.dv.WAS.PG,{ast:5.1,pts:24.6});
+  data.dv.MEM.PG.pts=25.4;
+  const ui=mount(data);
+  ui.render('2026-12-22');
+  ui.choose('TOR');
+  ui.click('role-PG');
+  assert.match(ui.text,/Close call.+0\.30 FP/);
+  ui.click('metric-ast');
+  assert.match(ui.text,/AST and FP within rounding of average/);
+  assert.doesNotMatch(ui.text,/Opposite directions/);
 });
 
 test('partial weeks label unknown vs confirmed off-days, and an adjacent fixture stays explicit', () => {

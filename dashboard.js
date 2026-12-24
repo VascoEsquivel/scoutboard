@@ -10,7 +10,8 @@ async function showRelease(){
  const rows=[['Schedule',dateText(dates[0])+' – '+dateText(dates.at(-1),false,true)],
    ['Calendar checked',dateText(D.date,false,true)+' ET'],
    ...(D.history?[['Form through',dateText(D.history.through,false,true)]]:[]),
-   ['Team ratings through',dateText(D.boxDate,false,true)],['Positions through',dateText(D.positionDate,false,true)]];
+   ['Team ratings through',dateText(D.boxDate,false,true)],['Positions through',dateText(D.positionDate,false,true)],
+   ['Shot tracking through',dateText(D.trackingDate,false,true)],['Pick and roll through',dateText(D.playDate,false,true)]];
  $('editionInfo').innerHTML=rows.map(([label,value])=>`<div><span>${label}</span><b>${value}</b></div>`).join('');
  status.textContent='Checking GitHub Pages…';
  status.classList.toggle('current',false);link.hidden=true;link.textContent='Open latest version';

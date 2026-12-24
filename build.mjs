@@ -2,31 +2,57 @@ import {readFileSync as read, writeFileSync as write} from "node:fs";
 import {pathToFileURL} from 'node:url';
 import {validateSchedule} from './refresh-schedule.mjs';
 import {validateHistory} from './refresh-history.mjs';
+import {validatePositions} from './refresh-positions.mjs';
+import {teamRates} from './final-box.mjs';
 import assert from "node:assert/strict";
 // Tests that rely on exact December 19 rankings use the original bundled calendar.
-// Production always validates all three independent cutoff dates.
-export function assemble({fixture=false}={}){
+// Each source keeps its own cutoff, including the dated tracking/PPP snapshot.
+export function assembleData({fixture=false}={}){
 const data=JSON.parse(read('snapshot.json','utf8'));
 data.statsEdition=data.date;
+data.trackingDate=data.playDate=data.boxDate;
 if(!fixture){
   const ids=Object.keys(data.teams);
   const schedule=validateSchedule(JSON.parse(read('schedule.json','utf8')),ids);
   const history=validateHistory(JSON.parse(read('history.json','utf8')),ids);
   assert.ok(history.through < schedule.date, 'Game history must end before the ET calendar edition');
+  const positions=validatePositions(JSON.parse(read('positions-current.json','utf8')),data.teams,schedule.date);
+  const rates=teamRates(history.games,ids);
   data.date=schedule.date;
   data.games=schedule.games;
   data.calendarSource=schedule.source;
   data.calendarFetchedAt=schedule.fetchedAt;
   data.history=history;
+  data.boxDate=data.offDate=history.through;
+  data.dv=positions.data;
+  data.positionDate=positions.asOf;
+  const scoreboard='https://www.espn.com/nba/scoreboard';
+  data.sources={positions:positions.source,attack:{pm:scoreboard},box:scoreboard};
+  data.off={};data.off10={};data.off5={};
+  for(const id of ids){
+    const {attack,defense,gp}=rates[id];
+    [data.off[id],data.off10[id],data.off5[id]]=attack;
+    data.box[id].gp=gp;
+    // Retain tracking sample n and the six defender-distance columns.
+    defense.forEach((line,i)=>Object.assign(data.box[id].windows[i],line));
+    const pg=data.dv[id].PG;
+    data.pos[id]={pg:pg.ast,pg3:pg.pm,pgpts:pg.pts,pgto:pg.tov};
+    for(const [role,line] of Object.entries(data.dv[id]))data.pos[id]['reb'+role.toLowerCase()]=line.reb;
+  }
+}else{
+  const positions=JSON.parse(read('position.json','utf8'));
+  const offense=JSON.parse(read('offense.json','utf8'));
+  const recent=JSON.parse(read('offense_splits.json','utf8'));
+  assert.equal(positions.asOf,data.positionDate);
+  assert.equal(offense.asOf,data.boxDate);
+  assert.equal(recent.asOf,data.boxDate);
+  Object.assign(data,{dv:positions.data,off:offense.data,off10:recent.last10,off5:recent.last5,
+    offDate:offense.asOf, sources:{positions:positions.source,attack:offense.sources}});
 }
-const positions=JSON.parse(read('position.json','utf8'));
-const offense=JSON.parse(read('offense.json','utf8'));
-const recent=JSON.parse(read('offense_splits.json','utf8'));
-assert.equal(positions.asOf,data.positionDate);
-assert.equal(offense.asOf,data.boxDate);
-assert.equal(recent.asOf,data.boxDate);
-Object.assign(data,{dv:positions.data,off:offense.data,off10:recent.last10,off5:recent.last5,
-  offDate:offense.asOf, sources:{positions:positions.source,attack:offense.sources}});
+return data;
+}
+export function assemble(options={}){
+const data=assembleData(options);
 const {teams,games,box,pos}=data, ids=Object.keys(teams);
 assert.equal(ids.length,30);
 const marks=JSON.parse(read('logos.json','utf8'));
@@ -67,10 +93,10 @@ const {version}=JSON.parse(read('version.json','utf8'));
 assert.match(version,/^\d+\.\d+\.\d+$/);
 const tpl=read("template.html","utf8").replaceAll('{{VERSION}}',version);
 const assets=files=>files.map(file=>read(file,'utf8')).join('\n');
-const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css']))
+const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css','sleeper.css']))
 .replace('/*PAYLOAD*/',()=>embed(data)).replace('/*LOGOS*/',()=>embed(logos))
 .replace('/*ENGINE*/',()=>read('engine.js','utf8'))
-.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['roster-import.js','fantasy-engine.js','scoring.js','decision.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
+.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['roster-import.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
 .replace('/*APP*/',()=>read('app.js','utf8'));
 return final;
 }

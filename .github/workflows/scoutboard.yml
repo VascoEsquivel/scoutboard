@@ -27,14 +27,21 @@ jobs:
           node-version: 22
       - uses: actions/cache@v4
         with:
-          path: history.json
-          key: nba-2026-v1-${{ hashFiles('history.json', 'refresh-history.mjs') }}-${{ github.run_id }}
+          path: |
+            schedule.json
+            history.json
+            positions-current.json
+          key: nba-2026-v2-${{ hashFiles('schedule.json', 'history.json', 'positions-current.json', 'refresh-*.mjs', 'final-box.mjs') }}-${{ github.run_id }}
           restore-keys: |
-            nba-2026-v1-${{ hashFiles('history.json', 'refresh-history.mjs') }}-
-      - name: Refresh dates and completed team games
+            nba-2026-v2-${{ hashFiles('schedule.json', 'history.json', 'positions-current.json', 'refresh-*.mjs', 'final-box.mjs') }}-
+      - name: Refresh schedule, verified team totals and positions
         run: |
-          node refresh-schedule.mjs
-          node refresh-history.mjs
+          if node refresh-schedule.mjs; then
+            node refresh-history.mjs || echo "::warning::Using the last verified team history with its original cutoff."
+            node refresh-positions.mjs || echo "::warning::Using the last verified position table with its original cutoff."
+          else
+            echo "::warning::Calendar unavailable. Keeping the last complete edition and its dates."
+          fi
       - name: Test the new edition
         run: |
           node build.mjs

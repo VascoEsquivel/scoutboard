@@ -140,7 +140,7 @@ function recommendation(a){
  return text.trim()
 }
 const chip=a=>`<span class="tier ${a.tier.toLowerCase()}">${a.tier}</span>`;
-const sampleLabel=a=>`${windows[a.w]}${a.sample!==null?` · ${a.sample}${tracked.includes(a.k)?' tracked':''} games`:' · '+dateText(D.positionDate)}`;
+const sampleLabel=a=>`${windows[a.w]}${a.sample!==null?` · ${a.sample}${tracked.includes(a.k)?' tracked':''} games`:' · '+dateText(D.positionDate)}`+(tracked.includes(a.k)?' through '+dateText(D.trackingDate):pnrs.includes(a.k)?' through '+dateText(D.playDate):'');
 function pin(t){
  const yes=saved.has(t);
  return `<button class="pin ${yes?'chosen':''}" data-pin="${t}" aria-label="${yes?'Remove':'Add'} ${full(t)} ${yes?'from':'to'} watchlist" title="${yes?'Remove from':'Add to'} watchlist" aria-pressed="${yes}">${ico('star')}</button>`
@@ -229,7 +229,7 @@ function alternate(first,second){
 }
 function renderControls(){
  const s=state,onDay=slate(),role=state.p,window=sampleWind();
- const subtitle=[`NBA ${D.season}`,onDay?`${gamesInView().length} game${gamesInView().length===1?'':'s'}`:`${inScope().length} defenses`,teamView()?`Stats through ${dateText(D.boxDate)}`:`${views[role]} through ${dateText(D.positionDate)}`];
+ const subtitle=[`NBA ${D.season}`,onDay?`${gamesInView().length} game${gamesInView().length===1?'':'s'}`:`${inScope().length} defenses`,teamView()?`Box scores through ${dateText(D.boxDate)}`:`${views[role]} through ${dateText(D.positionDate)}`];
  if(onDay&&s.date!==nowET)subtitle.splice(1,0,s.date>nowET?'Schedule preview':'Past slate');
  $('facts').innerHTML=subtitle.join('<i></i>');
  $('heading').textContent=slate()?'Daily matchups':listing()?'Watchlist':'All defenses';
@@ -251,7 +251,7 @@ function renderControls(){
  $('tabs').classList.toggle('role-tabs',!teamView());
  $('tabs').innerHTML=grp.map(([title],i)=>`<button data-category="${i}" aria-pressed="${i===currentCat()}" title="${title}" aria-label="${title}"><span class="wideLabel">${title}</span><span class="compactLabel">${compact[i]}</span></button>`).join('');
  $('search').value=s.q;
- $('edition').textContent=`Calendar checked ${dateText(D.date,false,true)} ET · ${D.calendarSource?'ESPN · ':''}NBA Stats, Synergy, StatRankings & ArchivePicks`;
+ $('edition').textContent=`Calendar checked ${dateText(D.date,false,true)} ET · ${D.calendarSource?'ESPN · ':''}NBA Stats, Synergy${D.sources.box?'':', StatRankings'} & ArchivePicks`;
  $('explain').innerHTML=`<b>${teamView()?'Opponent stats':five()?currentCat()?m[category()[2][0]][1]+' by position':'Best stat by position':views[role]}</b><i></i>#1 allows the most`;
  const notes=[];
  if(five())notes.push(currentCat()?'Each column combines all opposing players at that position per game. Gaps compare each role with its own league average.':'Each cell shows the strongest of points, rebounds, assists and threes for that position. Choose a stat to compare the same category, including steals and blocks.');
@@ -261,9 +261,9 @@ function renderControls(){
    if(cols.some(k=>tracked.includes(k))){
     const sizes=inScope().map(t=>box[t].windows[window].n);
     const min=Math.min(...sizes),max=Math.max(...sizes);
-    if(sizes.length)notes.push(`Open = 4–6 ft. Wide = 6+ ft. ${min}${min===max?'':'–'+max} tracked games.`);
+    if(sizes.length)notes.push(`Tracking through ${dateText(D.trackingDate)}. Open = 4 to under 6 ft. Wide = 6+ ft. ${min}${min===max?'':'–'+max} tracked games.`);
    }
-   if(cols.some(k=>pnrs.includes(k)))notes.push('BH = ball handler. Roll = roll man. PPP = points per possession.');
+   if(cols.some(k=>pnrs.includes(k)))notes.push(`Synergy through ${dateText(D.playDate)}. BH = ball handler. Roll = roll man. PPP = points per possession.`);
    if(window&&cols.some(k=>seasonal(k,s.p)))notes.push('* Season only.');
    if(cols.some(k=>seasonKey(k)==='Position'))notes.push(`Position data through ${dateText(D.positionDate)}.`);
    if(window===2)notes.push('Last-five ratings are capped at Watch.');
@@ -351,7 +351,7 @@ function render(resetScroll=false){
    else {
      fantasyPage??=fantasyManager();
      if(tool==='court'){
-       courtBoard??=createCourtBoard($('courtView'),D,E,{logos:images,onDate:moveDate});
+       courtBoard??=createCourtBoard($('courtView'),D,E,{logos:images,onDate:moveDate,onScoring:()=>{openNewScope('fantasy');$('fy-format').focus()}});
        courtBoard.render(state.date,fantasyPage.getScoring());
      }else{
        lockCoach??=createLockCoach($('lockView'),D);
@@ -445,9 +445,9 @@ function showProfile(reset=true){
   <td><span class="numrank heat${ranking(E.rank(t,n,w))}">#${E.rank(t,n,w)}</span></td>
  </tr>`).join('');
  const section=(name,keys,hint,fix=false)=>`<section class="detailsplit"><h3>${name}</h3><p class="micro">${hint}</p><table class="split ${fix?'fixed':'win'+w}"><thead><tr><th>Allowed</th><th>Season</th>${fix?'<th>NBA avg</th><th>Gap</th>':'<th>Last 10</th><th>Last 5</th>'}<th>Rank</th></tr></thead><tbody>${rows(keys,fix)}</tbody></table></section>`;
- const allsplit=section('Shooting & rebounding',['pm','pa','pct','reb','or','dr'],`Ranks by ${windows[w].toLowerCase()} · ${def.gp} games this season. Select a value to change the window.`);
- const shotblock=section('Open threes',tracked,`Open 4–6 ft · Wide 6+ ft. Tracked games by window ${def.windows[0].n} / ${def.windows[1].n} / ${def.windows[2].n}.`);
- const playblock=section('Pick & roll',pnrs,`Ball handler (BH) and roll man · ${def.ng} games · Season only.`,true);
+ const allsplit=section('Shooting & rebounding',['pm','pa','pct','reb','or','dr'],`Ranks by ${windows[w].toLowerCase()} · ${def.gp} games through ${dateText(D.boxDate)}. Select a value to change the window.`);
+ const shotblock=section('Open threes',tracked,`Through ${dateText(D.trackingDate)}. Open 4 to under 6 ft · Wide 6+ ft. Tracked games by window ${def.windows[0].n} / ${def.windows[1].n} / ${def.windows[2].n}.`);
+ const playblock=section('Pick & roll',pnrs,`Ball handler (BH) and roll man · ${def.ng} games through ${dateText(D.playDate)} · Season only.`,true);
  const pieces=p!=='ALL'||k==='pg'||k.startsWith('reb')&&k!=='reb'?[roleBreakdown,allsplit,shotblock,playblock]:tracked.includes(k)?[shotblock,allsplit,roleBreakdown,playblock]:pnrs.includes(k)?[playblock,allsplit,roleBreakdown,shotblock]:[allsplit,roleBreakdown,shotblock,playblock];
  $('drawerInner').innerHTML=`<div class="drawerbar"><span>${ico('rank')}Defense profile</span><div>${pin(t)}<button class="x" data-close aria-label="Close profile">${ico('close')}</button></div></div>
  <div class="teamhero" style="--club:${hue(t)}">${logo(t)}<div><h2 id="profileTitle">${full(t)}</h2><p>${slate()?`${matchupLabel({t,opp:o})} · ${dateText(state.date)}`:o?'Custom matchup vs '+full(o):D.season+' regular season'}</p></div></div>
@@ -482,6 +482,7 @@ function guide(){
  <h3>Fantasy scoring</h3>
  <p>Choose a scoring format in Fantasy. Start with ${a('https://support.sleeper.com/en/articles/4644860-league-formats-game-modes','Sleeper Lock-In')} or choose another points or category format. You can change seven stat weights and the number of games that count. Use the values in your own league.</p>
  <p>Fantasy points (FP) combine all players at the same position, using available stats only. Individual bonuses, fouls and shooting adjustments are excluded. Category formats show one counting stat at a time. Select a game for the supporting numbers. See ${a('https://github.com/VascoEsquivel/scoutboard#scoring-formats','scoring sources and coverage')}.</p>
+ <p>Connect Sleeper in Fantasy to read a team from your NBA league. Your browser requests public league and roster data from Sleeper. The linked team is stored separately from your local roster. Use Manage to change the auto-refresh preference or disconnect.</p>
  <h3>Recommendation rules</h3>
  <p>Rank #1 gives up the most. Equal displayed values share a rank. The league baseline is the simple mean of the 30 team rates. The thresholds use relative gaps, even where the displayed gap is in percentage points (pp).</p>
  <div class="rule"><span class="tier target">Target</span><p>At least 5% above the mean and top five allowed. Top ten also qualifies at that same gap if the offense is above average and top ten in the same stat.</p></div>
@@ -490,12 +491,12 @@ function guide(){
  <div class="rule"><span class="tier neutral">Neutral</span><p>No clear signal under those rules. Turnovers are shown as a risk and never recommended.</p></div>
  <p>Recommendations prioritize the rating, then the defensive rank. A matching top-ten offense can add two rank places for sorting, and the relative gap breaks close ties. The cards show the top category for each defense in the current view. Team offense is compared only for the same box-score metric. Positions are ranked against the same position. Individual production also depends on playing time and role.</p>
  <h3>Coverage &amp; sources</h3>
- <p>${D.calendarSource?a('https://www.espn.com/nba/schedule','ESPN schedule'):a('https://www.nba.com/schedule','NBA schedule')} for ${dateText(dates[0])} to ${dateText(dates.at(-1),false,true)}. Times are Eastern. Check the ${a('https://www.nba.com/schedule','NBA calendar')} before locking a score. Matchups uses fixed ${a(nba+'opponent','NBA opponent box scores')} and ${a(D.sources.attack.pm,'StatRankings offense')} through ${dateText(D.boxDate)}. A team's last five can be noisy.</p>
+ <p>${D.calendarSource?a('https://www.espn.com/nba/schedule','ESPN schedule'):a('https://www.nba.com/schedule','NBA schedule')} for ${dateText(dates[0])} to ${dateText(dates.at(-1),false,true)}. Times are Eastern. Check the ${a('https://www.nba.com/schedule','NBA calendar')} before locking a score. Matchups uses ${D.sources.box?a(D.sources.box,'ESPN completed team box scores'):a(nba+'opponent','NBA opponent box scores')+' and '+a(D.sources.attack.pm,'StatRankings offense')} through ${dateText(D.boxDate)}. A team's last five can be noisy.</p>
  <p>Form compares team totals from ${a('https://www.espn.com/nba/scoreboard','ESPN final scores')} in the same window for offense and opponent. Historical dates stop before that day’s games. The NBA Cup championship is excluded. Form and the other tabs have separate cutoffs.</p>
- <p>Court compares the combined output of each position. Lock-In uses actual or hypothetical scores you enter. It cannot see your league’s starters, eligibility or injuries. Confirm every move in ${a('https://support.sleeper.com/en/articles/6522833-lock-in-mode-details','Sleeper')}.</p>
+ <p>Court compares the combined output of each position. Lock-In uses actual or hypothetical scores you enter. Sleeper roster labels show a snapshot only. Lock-In cannot confirm eligibility, injuries or previous locks. Confirm every move in ${a('https://support.sleeper.com/en/articles/6522833-lock-in-mode-details','Sleeper')}.</p>
  <p>${a(D.sources.positions,'Position totals')} through ${dateText(D.positionDate)} combine all opposing players listed at that position per game. PTS = points, REB = rebounds, AST = assists, 3PM = threes made, STL = steals, BLK = blocks and TOV = turnovers. OREB and DREB are offensive and defensive rebounds.</p>
- <p>${a(shot+'4-6+Feet+-+Open','Open threes')} have a defender 4 to under 6 feet away. ${a(shot+'6%2B+Feet+-+Wide+Open','Wide-open threes')} have a defender 6 or more feet away. 3PA counts attempts. 3P% measures accuracy. Tracking can cover fewer games than the box scores.</p>
- <p>Synergy reports defensive pick &amp; rolls finished by the ${a(nba+'ball-handler?TypeGrouping=defensive','ball handler (BH)')} and ${a(nba+'roll-man?TypeGrouping=defensive','roll man')} separately. PPP measures points allowed per possession, poss counts possessions per game and freq is the share of classified plays.</p>
+ <p>${a(shot+'4-6+Feet+-+Open','Open threes')} have a defender 4 to under 6 feet away. ${a(shot+'6%2B+Feet+-+Wide+Open','Wide-open threes')} have a defender 6 or more feet away. 3PA counts attempts. 3P% measures accuracy. Tracking through ${dateText(D.trackingDate)} can cover fewer games than the box scores.</p>
+ <p>Synergy through ${dateText(D.playDate)} reports defensive pick &amp; rolls finished by the ${a(nba+'ball-handler?TypeGrouping=defensive','ball handler (BH)')} and ${a(nba+'roll-man?TypeGrouping=defensive','roll man')} separately. PPP measures points allowed per possession, poss counts possessions per game and freq is the share of classified plays.</p>
  <p class="micro">Team marks from NBA.com identify each team. Matchup ratings do not adjust for injuries, lineup changes or pace.</p></div>`;
  $('guide').showModal();$('guide').scrollTop=0
 }
@@ -503,12 +504,12 @@ function exportCsv(){
  const w=sampleWind(),p=state.p,cols=category()[1];
  const byPosition=positions.flatMap(pos=>['stat','per game','rank','league mean','rating','gap per game','gap percent'].map(part=>pos+' '+part));
  const headerStat=cols.flatMap(k=>[m[k][1]+' ('+windows[seasonal(k,p)?0:w]+')',m[k][0]+' rank',m[k][0]+' league mean']);
- const headers=['Edition','Box scores through','Position stats through','Game date ET','Time ET','Defense','Opposing offense','Scope','Position','Rating','Recommended stat','Allowance rank','Gap vs mean','Matching offense','Offense rank','Offense window','Tracked games','Play type games',...(five()?byPosition:headerStat)];
+ const headers=['Edition','Box scores through','Position stats through','Game date ET','Time ET','Defense','Opposing offense','Scope','Position','Rating','Recommended stat','Allowance rank','Gap vs mean','Matching offense','Offense rank','Offense window','Tracked games','Play type games','Tracking through','Play types through',...(five()?byPosition:headerStat)];
  const matrix=orderList().map(t=>{
    const opp=oppOf(t),r=topFor(t);
    const values=five()?roleRows(t).flatMap(a=>[m[a.k][0],valueText(a.v,a.k),a.rank,a.avg.toFixed(2),a.tier,+a.delta.toFixed(2),+a.lift.toFixed(2)])
     :cols.flatMap(k=>[valueText(E.value(t,k,w,p),k),E.rank(t,k,w,p),positionMeanText(E.mean(k,w,p),k,p)]);
-   return [D.date,D.boxDate,D.positionDate,slate()?state.date:'',slate()?time(matchOf(t)[2]):'',full(t),opp?full(opp):'',slate()?'Schedule':listing()?(opp?'Watchlist · custom':'Watchlist'):opp?'Custom matchup':'All defenses',views[p],r.tier,(five()?r.p+' ':'')+m[r.k][1],r.rank,+r.delta.toFixed(isPpp(r.k)?3:2),r.offValue!=null?valueText(r.offValue,r.k):'',r.offRank??'',windows[r.offWindow]||'',teamView()?box[t].windows[w].n:'',teamView()?box[t].ng:'',...values]
+   return [D.date,D.boxDate,D.positionDate,slate()?state.date:'',slate()?time(matchOf(t)[2]):'',full(t),opp?full(opp):'',slate()?'Schedule':listing()?(opp?'Watchlist · custom':'Watchlist'):opp?'Custom matchup':'All defenses',views[p],r.tier,(five()?r.p+' ':'')+m[r.k][1],r.rank,+r.delta.toFixed(isPpp(r.k)?3:2),r.offValue!=null?valueText(r.offValue,r.k):'',r.offRank??'',windows[r.offWindow]||'',teamView()?box[t].windows[w].n:'',teamView()?box[t].ng:'',D.trackingDate,D.playDate,...values]
  });
  const data=[headers,...matrix].map(line=>line.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
  const ref=URL.createObjectURL(new Blob(['\uFEFF'+data],{type:'text/csv;charset=utf-8'}));

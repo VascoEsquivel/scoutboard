@@ -95,6 +95,19 @@
 #fantasy textarea{resize:vertical;margin-bottom:12px}
 #fantasy [role=alert]{color:#ffa991;font-size:.85rem;margin-top:12px;white-space:pre-wrap}
 #fantasy .fy-danger{color:#ff9685;font-size:.86rem}
+#fantasy .fy-roles{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--dim);font-size:.765rem}
+#fantasy .fy-roles>span{font-weight:600;margin-right:4px}
+#fantasy .fy-roles button{padding:6px 10px;min-height:34px;border:1px solid #383f4c;border-radius:8px;background:#191d24}
+#fantasy .fy-roles button:hover{border-color:#797e88}
+#fantasy .fy-roles button[aria-pressed=true]{color:var(--hot);background:#33241f;border-color:#a05c37}
+#fantasy .fy-roles b{margin-right:4px}
+#fantasy .fy-roles small{font-size:.71rem;display:inline-block;color:#ecc88a;margin-left:3px}
+#fantasy .fy-role-list{display:flex;flex-wrap:wrap;gap:5px;min-width:0;margin:0 0 9px;padding:0;border:0}
+#fantasy .fy-role-list legend{padding:0;color:#cbd3df;font-size:.84rem;font-weight:600;margin-bottom:6px}
+#fantasy .fy-role-list label{display:flex;flex:1;align-items:center;justify-content:center;gap:5px;padding:8px 4px;margin:0;border:1px solid #383e49;border-radius:7px;cursor:pointer}
+#fantasy .fy-role-list label:has(:checked){background:#33241f;border-color:#a05c37;color:var(--hot)}
+#fantasy .fy-role-list label:has(:disabled){cursor:default}
+#fantasy .fy-role-list input{width:15px;height:15px;padding:0;margin:0;accent-color:var(--hot)}
 @media(max-width:1100px){
  #fantasy .fy-grid{grid-template-columns:161px 22px minmax(0,5fr) 126px;gap:6px}
  #fantasy .fy-name .crest{width:30px;height:30px}
@@ -128,6 +141,10 @@
 }
 @media(max-width:640px){
  #fantasy{--pad:14px}
+ #fantasy .fy-roles>span{width:100%}
+ #fantasy .fy-roles button{padding-inline:6px;min-height:38px;flex:1 1 105px}
+ #fantasy .fy-roles small{display:block}
+ #fantasy .fy-role-list label{font-size:.78rem}
  #fantasy .fy-controls{gap:8px}
  #fantasy .choices{width:100%;justify-content:space-between}
  #fantasy .choices button{min-width:0;flex:1;padding:0 6px;font-size:.8rem}

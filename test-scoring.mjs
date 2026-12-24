@@ -80,6 +80,7 @@ function checkSchedule(format, w, weekly) {
         assert.equal(m.opp, team);
         assert.equal(m.p, pos);
         assert.equal(m.rank, expected.rank, opp + ' ' + pos);
+        assert.equal(m.tieCount, teams.filter(t=>tables[pos][t].rank===expected.rank).length);
         assert.equal(m.tier, expected.tier);
         near(m.v, expected.v);
         near(m.avg, expected.avg);
@@ -265,4 +266,81 @@ test('invalid settings never overwrite saved scoring and unavailable storage sti
   assert.deepEqual({...blocked.active.weights}, custom);
   assert.equal(blocked.choose('roto8'), false);
   assert.equal(blocked.id, 'roto8');
+});
+
+test('drafting preserves presets and storage, saving retains each points mode and its game rule', () => {
+  for(const [id,[original,weekly]] of Object.entries(points)){
+    const store=new Map(),league=config(store);
+    league.choose(id);
+    const before=store.get(key);
+    const draft=league.draft(custom,weekly);
+    assert.equal(league.id,id);
+    assert.equal(league.mode,id);
+    assert.deepEqual({...league.active.weights},original);
+    assert.deepEqual({...league.presets.custom.weights},sleeper);
+    assert.deepEqual({...draft.weights},custom);
+    assert.equal(league.draft({...custom,tov:1},weekly),null);
+    assert.equal(store.get(key),before);
+    assert.equal(league.customize(custom,weekly),true);
+    const restored=config(store);
+    assert.equal(restored.id,'custom');
+    assert.equal(restored.mode,id);
+    assert.equal(restored.active.weekly,weekly);
+    assert.deepEqual({...restored.active.weights},custom);
+    if(id!=='custom')assert.deepEqual({...restored.presets[id].weights},original);
+    restored.customize({...custom,pts:2},weekly);
+    assert.equal(config(store).mode,id);
+    restored.customize(custom,!weekly);
+    assert.equal(config(store).mode,'custom');
+  }
+  for(const mode of [undefined,'constructor','roto9','yahoo',['sleeper']]){
+    const saved=JSON.stringify({format:'custom',weights:custom,weekly:true,mode});
+    assert.equal(config(new Map([[key,saved]])).mode,'custom');
+  }
+});
+
+test('preview shows changed full-week picks only, keeping the same player even when rankings reorder', () => {
+  const league=config(),date='2026-12-22';
+  const list=['SG','SF','C'].map(pos=>({team:'TOR',pos,name:pos}));
+  const draft=league.draft({...sleeper,ast:10},true);
+  const result=F.previewWeek(list,date,league.active,draft);
+  assert.equal(result.weekStart,'2026-12-21');
+  assert.equal(result.weekEnd,'2026-12-27');
+  assert.equal(result.truncated,false);
+  assert.equal(result.checked,3);
+  assert.equal(result.changes.length,1);
+  const [{player,prior,next,driver}]=result.changes;
+  assert.equal(player,list[0]);
+  assert.equal(prior.opp,'ORL');
+  assert.equal(next.opp,'WAS');
+  assert.equal(next.closeCall,'Close call');
+  assert.equal(driver.k,'ast');
+  near(driver.shift,6.3);
+  assert.equal(F.previewWeek(list,date,league.active,league.active).changes.length,0);
+  assert.equal(F.previewWeek(list,date,league.active,league.presets.yahoo),null);
+  assert.equal(F.previewWeek(list,date,league.presets.h2h9,draft),null);
+  const unavailable=F.previewWeek(list,date,league.active,league.draft({...sleeper,tov:-100},true));
+  assert.equal(unavailable.changes.length,0);
+  assert.equal(unavailable.checked,0);
+  assert.deepEqual([...unavailable.unrated].sort(),['C','SF','SG']);
+});
+
+test('a changed turnover penalty can move a weekly highlight into a tie, with partial coverage reported', () => {
+  const d=structuredClone(data);
+  const [team,first,last]=teams;
+  d.games={'2026-12-21':[[team,first,'18:00']],'2026-12-24':[],'2026-12-27':[[last,team,'20:00']]};
+  Object.assign(d.dv[first].PG,{pts:22,tov:1});
+  Object.assign(d.dv[last].PG,{pts:25,tov:4});
+  const league=config(),engine=fantasy(d,scout(d));
+  const current=league.draft(weights([1,0,0,0,0,0,0]),true);
+  const proposed=league.draft({...current.weights,tov:-1},true);
+  const result=engine.previewWeek([{team,pos:'PG'}],'2026-12-27',current,proposed);
+  assert.equal(result.truncated,true);
+  assert.equal(result.dates.length,3);
+  const [flip]=result.changes;
+  assert.equal(flip.prior.opp,last);
+  assert.equal(flip.next.opp,first);
+  assert.equal(flip.next.closeCall,'Tied');
+  assert.equal(flip.driver.k,'tov');
+  near(flip.driver.shift,3);
 });

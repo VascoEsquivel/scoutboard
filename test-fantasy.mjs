@@ -236,6 +236,25 @@ test('the weekly planner distinguishes exact ties from input precision in Sleepe
   assert.equal(rows.find(row=>row.player.id==='BKN-PF').best.closeCall,undefined);
 });
 
+test('dual roles compare like-for-like and contribute one selected position to the weekly plan', () => {
+  const slot={...player('TOR','SG'),positions:['SG','SF']};
+  const opts={weekly:true,fullWeek:true,weights:{pts:.5,reb:1,ast:1,pm:.5,stl:2,blk:2,tov:-1}};
+  for (const pos of slot.positions) {
+    const plan=F.plan([{...slot,pos}], '2026-12-22', 7, 'fp', opts);
+    assert.equal(plan.rows.length,1);
+    const [row]=plan.rows;
+    assert.deepEqual(Array.from(row.rolePicks, role=>[role.pos,role.best.opp,role.best.date]),
+      [['SG','ORL','2026-12-26'],['SF','WAS','2026-12-22']]);
+    assert.equal(row.countedGames.length,1);
+    assert.equal(row.best,row.rolePicks.find(role=>role.pos===pos).best);
+    assert.ok(row.games.every(game=>game.metric.p===pos));
+    assert.equal(row.best.opp,pos==='SG'?'ORL':'WAS');
+  }
+  const [category]=F.plan([slot],'2026-12-22',1,'ast').rows;
+  assert.ok(category.rolePicks.every(r=>r.best.opp==='WAS'&&r.best.metric.k==='ast'));
+  assert.equal(slot.pos,'SG');
+});
+
 test('partial full week preserves calendar boundaries and flags missing coverage', () => {
   const week = F.plan(roster, '2026-12-19', 7, 'fp', {weekly: true, fullWeek: true, weights});
   assert.equal(week.weekStart, '2026-12-14');

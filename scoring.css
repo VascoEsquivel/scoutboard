@@ -16,6 +16,13 @@
 #fantasy .fy-weights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #fantasy .fy-weights label{font-size:.75rem;letter-spacing:.025em}
 #fantasy .fy-weights input{padding:7px 4px 7px 9px;font-size:.935rem;font-weight:580;color:var(--ink);margin-top:4px}
+#fantasy .fy-preview{margin:14px 0 11px;padding:11px 13px;background:#101419;border:1px solid #343a44;border-radius:10px;font-size:.84rem;overflow-wrap:anywhere}
+#fantasy .fy-preview strong{color:var(--hot);font-weight:660}
+#fantasy .fy-form .fy-preview p{margin:3px 0 0;line-height:1.4;font-size:.795rem}
+#fantasy .fy-preview ul{list-style:none;margin:0;padding:0}
+#fantasy .fy-preview li{border-top:1px solid var(--hair);margin-top:8px;padding-top:8px}
+#fantasy .fy-preview li div{color:#c9d2e1}
+#fantasy .fy-form .fy-preview .fy-caution{margin-top:7px;color:#ecc88a}
 #fantasy .fy-form input:focus-visible,#fantasy .fy-form textarea:focus-visible{outline:1px solid var(--hot)}
 #fantasy .fy-form :is(p+p,form>label+p){margin-top:11px}
 #fantasy .fy-form .fy-formula{padding:10px 12px;font-size:.77rem;background:#101419;border-radius:8px;color:#b6c0ca}

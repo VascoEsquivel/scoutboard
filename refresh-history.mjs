@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { addFinals, extraStats, loadBox, validateFinal } from './final-box.mjs';
 import {
   atomicWrite, easternTime, fetchScoreboard, matchup, scheduleSource, verifyScoreboard
 } from './refresh-schedule.mjs';
@@ -46,6 +47,12 @@ export function validateHistory(payload, teamCodes) {
         2 * line.ast + line.pm <= line.pts, `Inconsistent box score for game ${id}`);
     }
     check(a.pts !== h.pts, `Tied final score for game ${id}`);
+  }
+  // Accept an older scoreboard-only file for migration. Never mix partial
+  // summaries with complete ones or publish individual appearance records.
+  check(!games.some(g => Object.hasOwn(g, 'players')), 'History must contain team totals only');
+  if (games.some(g => extraStats.some(k => Object.hasOwn(g.a, k) || Object.hasOwn(g.h, k)))) {
+    for (const game of games) validateFinal(game);
   }
   return { through, source, games };
 }
@@ -103,7 +110,10 @@ async function existing(output, teamCodes) {
   }
 }
 
-export async function refreshHistory({ now = () => new Date(), output = historyFile, load = fetchScoreboard } = {}) {
+export async function refreshHistory({
+  now = () => new Date(), output = historyFile, load = fetchScoreboard,
+  loadSummary = load === fetchScoreboard ? loadBox : undefined
+} = {}) {
   const { teams } = JSON.parse(await readFile(new URL('snapshot.json', import.meta.url), 'utf8'));
   const codes = Object.keys(teams);
   const yesterday = shift(easternTime(now()).date, -1);
@@ -112,7 +122,7 @@ export async function refreshHistory({ now = () => new Date(), output = historyF
   const previous = await existing(output, codes);
   if (previous) {
     check(previous.through <= through, 'Saved history extends beyond the previous ET day');
-    if (previous.through === through) return previous;
+    if (previous.through === through && (!loadSummary || previous.games[0].a.or != null)) return previous;
   }
   const games = previous?.games ?? [];
   const ids = new Set(games.map(g => g.id));
@@ -134,9 +144,10 @@ export async function refreshHistory({ now = () => new Date(), output = historyF
       throw new Error(`ESPN NBA history for ${day}: ${error.message}`, { cause: error });
     }
   }
-  const history = validateHistory({ through, source: scheduleSource, games }, codes);
+  const finals = loadSummary ? await addFinals(games, loadSummary) : games;
+  const history = validateHistory({ through, source: scheduleSource, games: finals }, codes);
   // One game per line keeps each daily diff small.
-  const rows = games.map(g => JSON.stringify(g)).join(',\n');
+  const rows = history.games.map(g => JSON.stringify(g)).join(',\n');
   await atomicWrite(output, `{"through":"${through}","source":"${scheduleSource}","games":[\n${rows}\n]}\n`);
   return history;
 }

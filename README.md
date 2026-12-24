@@ -1,10 +1,10 @@
-# Scoutboard · v4.0.0
+# Scoutboard · v4.1.0
 
 [Matchups](https://vascoesquivel.github.io/scoutboard/) · [Form](https://vascoesquivel.github.io/scoutboard/#form) · [Court](https://vascoesquivel.github.io/scoutboard/#court) · [Fantasy planner](https://vascoesquivel.github.io/scoutboard/#fantasy) · [Lock-In](https://vascoesquivel.github.io/scoutboard/#lock)
 
-**Form** puts the two offenses side by side for every game. Compare points, assists, rebounds, three-point makes, attempts and accuracy over the season or the last 10 or 5 finished games. For made threes, see how much of the gap comes from attempts and how much from conversion. Selecting an earlier date excludes that date’s results and all later games.
+**Form** puts the two offenses side by side for every game. Compare points, assists, rebounds, offensive and defensive rebounds, steals, blocks, three-point makes, attempts and accuracy over the season or the last 10 or 5 finished games. The REB view also shows the offensive and defensive split. For made threes, see how much of the gap comes from attempts and how much from conversion. Selecting an earlier date excludes that date’s results and all later games.
 
-**Court** shows all five positions for one offense. Select a position, switch sides or compare the same team's opponents across the whole week. Percentages compare each defense with the 30-team mean at that position.
+**Court** shows all five positions for one offense. Select a position, switch sides or compare the same team's opponents across the whole week. Percentages compare each defense with the 30-team mean at that position. A share bar splits the defense's per-game allowance for the selected stat across the five positions.
 
 **Lock-In** compares a completed starter score with the value of later options. Start with the example, choose your league objective, then use your own score and assumptions. The calculation works backward from the final eligible game. It assumes a single slot, independent outcomes and no replacement players. All lineup changes and locks happen in Sleeper.
 
@@ -15,12 +15,24 @@ Select the version beside the logo to compare the installed build with the publi
 ## Plan a lineup
 
 1. Open **Fantasy** and pick your scoring format. The starting preset is **Sleeper points · Lock-In**. Check **Edit weights** against your league settings.
-2. Add a player or paste a roster with one player per line using `Name, NBA team, Position`. Spreadsheet rows also work. Use the position the player usually plays. For multiple positions, the first specific position is used.
+2. Add a player or paste a roster with one player per line using `Name, NBA team, Position`. Spreadsheet rows also work. List every eligible position, such as `PG/SG`. The first specific position sets the matchup role. Multi-position players show the best game for each eligible role. Select a role to use it for the calendar, totals and order.
 3. Use **Week** for the full Monday–Sunday comparison in weekly formats, or pick a rolling 1, 3 or 7 days. Partial weeks report the number of dates available. Check tip times and eligibility, because earlier games can appear. Waiver suggestions identify teams and roles to research.
 
 In a weekly single-game format, Scoutboard highlights one matchup per player for each week in view. A close call means the difference could be explained by source rounding. For the seven-stat Sleeper preset, the possible difference from rounding is up to 0.80 combined position points.
 
-Roster entries and settings stay in local storage for this browser and site. No accounts, roster uploads, tracking scripts or external requests are required. Exported fantasy CSVs include player names. Use a private device and keep those files out of public repositories.
+Roster entries and settings stay in local storage for this browser and site. No accounts, roster uploads or tracking scripts are used. The only external requests are the version check and the optional Sleeper connection. Exported fantasy CSVs include player names. Use a private device and keep those files out of public repositories.
+
+### Sleeper connection
+
+Select **Connect Sleeper** in Fantasy to read one team from a Sleeper NBA league. Enter a Sleeper username, numeric league ID or league link, then choose the league and team. No password is needed. The review lists each matched player with eligible positions and lineup slot. IR and taxi players stay out of the planner. Players without an NBA team or a known position are listed as unmatched. The linked team stays separate from your local roster. Switch between **Sleeper team** and **My local roster** at any time.
+
+Scoutboard maps the seven supported Sleeper stats and lists every other scoring rule it leaves out. Choose **League weights · Lock-In**, **League weights · Game Pick** or your local scoring. If the league settings cannot be mapped safely, local scoring stays in use.
+
+**Refresh** shows added and removed players before you apply them, so you can pick up trades and waiver moves. With **Refresh when I open Fantasy** on, Scoutboard checks at most once every 15 minutes. It applies the update unless a newly added player cannot be matched or the league scoring changed. In those cases it keeps the saved team and asks you to review with Refresh. Use **Manage** to change the scoring or auto-refresh choice, switch teams or disconnect. Make lineup moves and locks in Sleeper.
+
+The connection is read-only and off until you connect. Your browser sends GET requests directly to the public Sleeper API at `api.sleeper.app` without cookies, credentials or a referrer. A username search requests `/user/<username>`, `/state/nba` and `/user/<user_id>/leagues/nba/<season>`, so the username and your Sleeper user ID appear in the request paths. Loading or refreshing a league requests `/league/<league_id>` and its `/rosters` and `/users`. The NBA player directory, `/players/nba`, downloads at most once a day. As with any website, Sleeper also sees your IP address.
+
+Two local storage entries hold the result. `scoutboard.sleeper.v1` keeps the league ID, name and season, roster ID, team name, the owner's and your Sleeper user IDs, matched players with positions and lineup slots, unmatched player IDs, the mapped scoring, your scoring and auto-refresh choices and sync times. `scoutboard.nba-index.v1` keeps a trimmed copy of the public player directory with names, NBA teams and positions. **Disconnect** removes the first entry. The directory copy stays until it is replaced or you clear site data.
 
 ### Scoring formats
 
@@ -49,19 +61,19 @@ Scoring references include [Sleeper modes](https://support.sleeper.com/en/articl
 
 ## Data coverage
 
-The calendar covers three Monday–Sunday weeks in Eastern time. Form uses a separate log of finished regular-season games through the previous Eastern day. Matchups, All teams, Court and Fantasy use the dated splits from the [v3 checkpoint](https://github.com/VascoEsquivel/scoutboard/tree/56c79cd62b0800264dd2ad795afe3f55ef536092). Check the version badge for the exact dates in your copy.
+The calendar covers three Monday–Sunday weeks in Eastern time. Form uses a log of finished regular-season games through the previous Eastern day. Team ratings use the same log. Position figures in Matchups, All teams, Court and Fantasy come from a separately dated position table. Shooting by defender distance and pick-and-roll play types keep the December 18 snapshot from the [v3 checkpoint](https://github.com/VascoEsquivel/scoutboard/tree/56c79cd62b0800264dd2ad795afe3f55ef536092). Check the version badge for the exact dates in your copy.
 
 | Coverage | Source |
 | --- | --- |
 | Calendar and Form | [ESPN scoreboard](https://www.espn.com/nba/scoreboard) and [refresh methodology](DATA.md). Check [NBA schedule](https://www.nba.com/schedule) for late changes. |
-| Team box scores and offense through December 18 | [NBA opponent stats](https://www.nba.com/stats/teams/opponent) and [StatRankings](https://statrankings.com/nba/teams/shooting/three-point-makes-per-game) |
-| Position totals through December 17 | [ArchivePicks](https://archivepicks.com/research/nba/defense-vs-position) |
-| Shooting by defender distance | [NBA tracking](https://www.nba.com/stats/teams/opponent-shots-closest-defender) |
-| Defensive pick-and-roll play types | [Synergy ball handler](https://www.nba.com/stats/teams/ball-handler?TypeGrouping=defensive) and [roll man](https://www.nba.com/stats/teams/roll-man?TypeGrouping=defensive) |
+| Team box scores and offense | ESPN game summaries checked against the scoreboard. See [DATA.md](DATA.md). |
+| Position totals | [ArchivePicks](https://archivepicks.com/research/nba/defense-vs-position), refreshed with the schedule |
+| Shooting by defender distance through December 18 | [NBA tracking](https://www.nba.com/stats/teams/opponent-shots-closest-defender) |
+| Defensive pick-and-roll play types through December 18 | [Synergy ball handler](https://www.nba.com/stats/teams/ball-handler?TypeGrouping=defensive) and [roll man](https://www.nba.com/stats/teams/roll-man?TypeGrouping=defensive) |
 
-### Attempt model
+### Weekly forecast test
 
-The expandable report in Form compares two team three-point attempt estimates using only earlier dates. Both teams need eight prior games. The baseline uses the offense's average. The second estimate adds a defensive adjustment based on how many more or fewer attempts prior opponents took than their own pregame averages. Ten zero-effect observations shrink the adjustment. All games on a date are scored before the model sees that day's results. Evaluate with absolute error per team-game. This descriptive test leaves matchup ratings unchanged.
+The expandable report in Form asks whether opponent history helps predict team three-point attempts and makes. The first six weeks build history. Each Monday the estimates are frozen using earlier weeks only, then both teams in each game are scored through Sunday or the data cutoff. Both teams need eight prior games. Three estimates are compared: the offense alone, then adding home or road and rest, then adding the opponent. Makes are estimated attempts times estimated accuracy. The offense's accuracy includes 80 prior attempts at the other teams' combined rate, and each adjustment includes ten average team games of zero effect. Results use mean absolute error per team-game and count how often the opponent adjustment was closer or worse. This retrospective test has no pace, injury or rotation data and leaves matchup ratings unchanged.
 
 ## Run locally
 
@@ -74,8 +86,8 @@ node build.mjs
 node --test test*.mjs
 ```
 
-The build validates the bundled JSON files and inlines the CSS and JavaScript modules in `template.html`. It writes a standalone `index.html`. The original calendar is retained for regression tests. To refresh data locally, run `node refresh-schedule.mjs` then `node refresh-history.mjs` before building.
+The build validates the bundled JSON files and inlines the CSS and JavaScript modules in `template.html`. It writes a standalone `index.html`. The original calendar is retained for regression tests. To refresh data locally, run `node refresh-schedule.mjs`, `node refresh-history.mjs` and `node refresh-positions.mjs` before building.
 
-The [Pages workflow](.github/workflows/scoutboard.yml) runs on pushes to main, manual dispatch and twice a day at 12:23 and 17:23 UTC. It validates and tests before publishing only the built page and version file. An unsuccessful job leaves the previous deployment in place. Scheduled builds do not write to the source branch. The workflow requires GitHub Actions as the Pages source. Position, tracking and play-type data require a separate update.
+The [Pages workflow](.github/workflows/scoutboard.yml) runs on pushes to main, manual dispatch and twice a day at 12:23 and 17:23 UTC. It validates and tests before publishing only the built page and version file. An unsuccessful job leaves the previous deployment in place. Scheduled builds do not write to the source branch. Each run also refreshes the schedule, verified team totals and position table. If a source is unavailable, the last valid file and its date stay in use. The workflow requires GitHub Actions as the Pages source. Tracking and play-type data require a separate update.
 
 Independent project. Team marks from NBA.com belong to their respective owners. Scoutboard has no affiliation with the NBA or its teams.

@@ -75,6 +75,7 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00', payload=sour
       throw new Error('Unexpected closest selector '+selector);
     }
     querySelector(selector) {
+      if(selector==='.fm-model'||selector==='.fm-method')return null;
       if(selector==='.x') return button(this.id,{'data-close':''},false);
       const m=selector.match(/^\[([\w-]+)="?([^"\]]+)"?\]$/);
       if(!m)throw new Error('Unexpected querySelector '+selector);
@@ -185,6 +186,7 @@ test('current release renders three independent views and preserves the selected
     assert.match(b.$(scope+'View').innerHTML,pattern);
   }
   b.setScope('fantasy');b.verify();assert.equal(b.$('export').hidden,false);
+  assert.match(b.$('fantasy').innerHTML,/Connect Sleeper/);
   b.setScope('slate');b.verify();assert.equal(b.$('board').hidden,false);
 });
 

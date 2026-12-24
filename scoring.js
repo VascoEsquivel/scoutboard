@@ -45,23 +45,42 @@ function createLeagueScoring() {
   const valid=w=>keys.every(k=>Number.isFinite(w?.[k])&&Math.abs(w[k])<=100&&
     (k==='tov'?w[k]<=0:w[k]>=0))&&keys.some(k=>w[k]>0);
   const clean=w=>Object.fromEntries(keys.map(k=>[k,w[k]]));
+  const generic={...presets.custom};
+  const modes={sleeper:'Lock-In',gamepick:'Game Pick',highscore:'High Score',
+    yahoo:'Yahoo points',espn:'ESPN points',season:'Season points'};
+  const activeMode=()=>format==='custom'?presets.custom.mode||'custom':format;
+  // Keep the source rule with custom weights, unless the user explicitly
+  // switches between a weekly pick and all games. Never modify a preset.
+  function draft(w,weekly,mode=activeMode()){
+    if(!valid(w)||typeof weekly!=='boolean')return null;
+    const result={...generic,weights:clean(w),weekly};
+    if(typeof mode==='string'&&Object.hasOwn(modes,mode)&&weekly===presets[mode].weekly){
+      result.mode=mode;
+      result.name='Custom · '+modes[mode];
+      if(weekly||mode==='espn')result.rule=presets[mode].rule;
+      result.summary=mode==='highscore'?'The highest score per starter counts each week.'
+        :mode==='yahoo'?'Every active game counts. Custom weights apply.'
+        :mode==='season'?'All active games count toward season points.':presets[mode].summary;
+    }
+    return result;
+  }
   try {
     const saved=JSON.parse(localStorage.getItem(key));
     if(typeof saved?.format==='string'&&Object.hasOwn(presets,saved.format))format=saved.format;
-    if(valid(saved?.weights)&&typeof saved.weekly==='boolean'){
-      presets.custom.weights=clean(saved.weights);presets.custom.weekly=saved.weekly;
-    }
+    // Older custom presets have no recorded source. Do not infer a mode.
+    presets.custom=draft(saved?.weights,saved?.weekly,saved?.mode??'custom')||presets.custom;
   } catch {}
   function choose(id){
-    if(!Object.hasOwn(presets,id))return false;
+    if(typeof id!=='string'||!Object.hasOwn(presets,id))return false;
     format=id;
-    const {weights,weekly}=presets.custom;
-    try{localStorage.setItem(key,JSON.stringify({format,weights,weekly}));return true}catch{return false}
+    const {weights,weekly,mode}=presets.custom;
+    try{localStorage.setItem(key,JSON.stringify({format,weights,weekly,mode}));return true}catch{return false}
   }
   function customize(w,weekly){
-    if(!valid(w)||typeof weekly!=='boolean')return null;
-    presets.custom.weights=clean(w);presets.custom.weekly=weekly;
+    const next=draft(w,weekly);
+    if(!next)return null;
+    presets.custom=next;
     return choose('custom');
   }
-  return {presets,keys,choose,customize,get id(){return format},get active(){return presets[format]}};
+  return {presets,keys,choose,draft,customize,get id(){return format},get mode(){return activeMode()},get active(){return presets[format]}};
 }

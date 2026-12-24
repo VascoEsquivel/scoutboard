@@ -1,0 +1,62 @@
+/* Read-only NBA league connection */
+#fantasy{--sl:#77e5d6;--sl-line:#30504f}
+#fantasy .sl-strip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;padding:16px 20px;margin:0 0 16px;border:1px solid var(--sl-line);border-radius:15px;background:radial-gradient(ellipse at left top,#173d3f,transparent 58%),linear-gradient(125deg,#14232b,#141a23 80%)}
+#fantasy .sl-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#204646;color:var(--sl);border:1px solid #326565}
+#fantasy .sl-icon svg{width:27px;height:27px}
+#fantasy .sl-meta{overflow-wrap:anywhere;min-width:0}
+#fantasy .sl-meta strong,#fantasy .sl-squad strong{font-size:1rem;letter-spacing:-.02em;font-weight:700}
+#fantasy .sl-meta p,#fantasy .sl-squad p{margin:3px 0 0;color:#b4c6cc;font-size:.82rem}
+#fantasy .sl-meta small,#fantasy .sl-squad small{color:var(--sl);font-size:.77rem;margin-left:5px;white-space:nowrap}
+#fantasy .sl-primary{display:inline-flex;align-items:center;gap:7px;justify-content:center;border:1px solid #94f2e0;border-radius:9px;background:var(--sl);color:#0b2926;padding:0 17px;min-height:41px;font-size:.86rem;line-height:1.25;font-weight:730}
+#fantasy .sl-primary:hover{background:#a5fff1}
+#fantasy .sl-primary:active{transform:translateY(1px)}
+#fantasy .sl-buttons,#fantasy .sl-below,#fantasy .sl-admin,#fantasy .sl-loading{display:flex;gap:10px;align-items:center}
+#fantasy .sl-below,#fantasy .sl-admin{justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--sl-line);padding-top:12px;grid-column:1/-1}
+#fantasy .sl-below>span{font-size:.78rem;color:#b9cfd3}
+#fantasy .sl-switch{display:inline-flex;background:#0d171f;gap:3px;padding:3px;border-radius:9px}
+#fantasy .sl-switch button{flex:1 0 auto;font-size:.8rem;font-weight:620;color:#aebac5;border-radius:7px;min-height:33px;padding:0 13px}
+#fantasy .sl-switch [aria-pressed=true]{color:var(--sl);background:#1f3b3f}
+#fantasy dialog:has(.sl-dialog){width:min(524px,94vw);max-height:min(850px,90dvh);overscroll-behavior:contain}
+#fantasy .sl-dialog,#fantasy .sl-linked+.fy-format p,#fantasy .sl-linked~.fy-panel .fy-overview h2{overflow-wrap:anywhere}
+#fantasy .sl-dialog .sl-info,#fantasy .sl-dialog .sl-warning{font-size:.79rem;margin:10px 0}
+#fantasy .sl-dialog .sl-warning{color:#ffd390;background:#33271b;border:1px solid #5c452b;border-radius:9px;padding:10px}
+#fantasy .sl-info a{color:var(--sl);text-decoration:underline;text-underline-offset:3px}
+#fantasy .sl-dialog :is(input,select):focus-visible{outline:2px solid var(--sl);outline-offset:2px}
+#fantasy .sl-dialog .fy-bar{margin:18px 0 4px}
+#fantasy .sl-admin{margin:16px 0 4px}
+#fantasy .sl-loading{padding:14px 0 24px;color:var(--sl)}
+@media(prefers-reduced-motion:no-preference){
+ #fantasy .sl-loading svg{animation:sl-spin 1.5s linear infinite}
+ @keyframes sl-spin{to{transform:rotate(360deg)}}
+}
+#fantasy .sl-list{display:grid;gap:7px;margin:14px 0}
+#fantasy .sl-choice,#fantasy .sl-squad{background:#181f28;padding:13px;border:1px solid #344353;border-radius:10px;min-width:0}
+#fantasy .sl-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);text-align:left}
+#fantasy .sl-choice small{color:#a8b9cb;font-size:.79rem;display:block;margin-top:4px}
+#fantasy .sl-choice:hover{border-color:var(--sl);background:#172e35}
+#fantasy .sl-squad{background:linear-gradient(110deg,#1b393d,#18232b);border-color:var(--sl-line);margin-bottom:12px}
+#fantasy .sl-players{border:1px solid #323a46;border-radius:10px;margin-top:12px;overflow:hidden}
+#fantasy .sl-players summary{padding:11px 13px;font-size:.86rem;font-weight:630;background:#1a2028;color:var(--ink);cursor:pointer}
+#fantasy .sl-players>div{max-height:clamp(132px,26dvh,290px);overflow:auto;scrollbar-color:#424c57 var(--panel)}
+#fantasy .sl-row{display:grid;align-items:center;grid-template-columns:31px minmax(0,1fr) auto;gap:10px;padding:8px 12px;font-size:.84rem;font-weight:630;border-top:1px solid #29313b}
+#fantasy .sl-row small,#fantasy .sl-consent small{display:block;font-size:.755rem;font-weight:400;color:#a8b7c8;margin-top:3px}
+#fantasy .sl-row .crest{width:30px;height:30px}
+#fantasy .sl-slot{border-radius:6px;background:#242a32;font-size:.72rem;color:#c9d6e2;padding:4px 8px}
+#fantasy .sl-active{color:var(--sl);background:#1c3839}
+#fantasy .sl-weights{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#10141a;border:1px solid #2c3540;border-radius:9px;padding:8px 0;gap:3px;margin:10px 0}
+#fantasy .sl-weights>div{text-align:center;font-size:.86rem;line-height:1.55;font-variant-numeric:tabular-nums}
+#fantasy .sl-weights small{display:block;font-size:.67rem;color:#abbaCB;font-weight:600}
+#fantasy .sl-weights b{font-weight:650}
+#fantasy .sl-consent{display:flex;gap:10px;cursor:pointer;align-items:flex-start;font-weight:630}
+#fantasy .sl-consent input{margin:1px 0 0;width:17px;height:17px;flex-shrink:0;accent-color:var(--sl)}
+@media(max-width:690px){
+ #fantasy .sl-strip{grid-template-columns:auto minmax(0,1fr);padding:14px;gap:11px 12px;margin-bottom:12px}
+ #fantasy .sl-strip>.sl-primary,#fantasy .sl-buttons{grid-column:1/-1}
+ #fantasy .sl-buttons button{flex:1}
+ #fantasy .sl-switch{width:100%}
+ #fantasy .sl-icon{width:36px;height:36px;border-radius:10px}
+ #fantasy .sl-icon svg{width:24px;height:24px}
+ #fantasy .sl-meta strong{font-size:.97rem}
+ #fantasy .sl-meta p{font-size:.79rem}
+ #fantasy .sl-weights>div{font-size:.8rem}
+}

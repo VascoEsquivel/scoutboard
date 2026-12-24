@@ -35,10 +35,10 @@ function parseRosterInput(text, teams) {
     ...['PG', 'SG', 'SF', 'PF', 'C'].map(p => [p, p])
   ]);
   const generic = new Set(['G', 'F', 'GUARD', 'FORWARD', 'UTIL', 'UT', 'FLEX']);
-  function position(value) {
+  function positions(value) {
     const parts = value.split(/[/,\-]+/).map(key);
-    if (parts.some(p => !specific.has(p) && !generic.has(p))) return null;
-    return specific.get(parts.find(p => specific.has(p))) || null;
+    if (parts.some(p => !specific.has(p) && !generic.has(p))) return [];
+    return [...new Set(parts.map(p => specific.get(p)).filter(Boolean))];
   }
 
   // Match the longest known team at the right edge, keeping multiword names intact.
@@ -98,14 +98,14 @@ function parseRosterInput(text, teams) {
       problem(line, 'Use a name of up to 64 characters starting with a letter.');
       continue;
     }
-    const team = teamsByKey.get(key(teamText)), pos = position(posText);
+    const team = teamsByKey.get(key(teamText)), roles = positions(posText);
     if (team === null) { problem(line, 'Specify LAL for the Lakers or LAC for the Clippers.'); continue; }
     if (!team) { problem(line, 'Use a current NBA team code or team name.'); continue; }
-    if (!pos) { problem(line, 'Specify PG, SG, SF, PF or C. A generic G or F is ambiguous.'); continue; }
+    if (!roles.length) { problem(line, 'Specify PG, SG, SF, PF or C. A generic G or F is ambiguous.'); continue; }
     const id = name.replace(/[’ʻʼ]/g, "'").toLowerCase() + '/' + team;
     if (seen.has(id)) { problem(line, 'Duplicate name and team. The first entry was kept.'); continue; }
     seen.add(id);
-    result.players.push({name, team, pos});
+    result.players.push({name, team, pos: roles[0], ...(roles.length > 1 ? {positions: roles} : {})});
   }
   if (!result.players.length && !result.errors.length) problem(1, layout);
   return result;

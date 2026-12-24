@@ -70,6 +70,7 @@ function createFantasyEngine(data, scout) {
       const table = new Map();
       for (const [t, v] of values) {
         const rank = ordered.indexOf(v) + 1;
+        const tieCount = ordered.lastIndexOf(v) - rank + 2;
         const delta = v - avg;
         const lift = +(100 * delta / avg).toFixed(9);
         // Same season-only tiers as ScoutEngine. Team offense cannot upgrade
@@ -78,7 +79,7 @@ function createFantasyEngine(data, scout) {
           : rank <= 10 && lift >= 2 ? 'Watch'
           : rank >= 21 && lift <= -5 ? 'Tough' : 'Neutral';
         const score = priority[tier] * 100 + (31 - rank) + Math.min(50, Math.max(-50, lift)) / 110;
-        table.set(t, {t, p, k: 'fp', w: 0, v, rank, avg, delta, lift, tier, score,
+        table.set(t, {t, p, k: 'fp', w: 0, v, rank, tieCount, avg, delta, lift, tier, score,
           offKey: null, offWindow: null, offValue: null, offRank: null, offStrong: false,
           sample: null, small: false});
       }
@@ -175,15 +176,59 @@ function createFantasyEngine(data, scout) {
       .filter(p => teams.has(p?.team) && roles.includes(p.pos))
       .map(evaluate).sort(compare);
     const streamers = [];
-    for (const team of schedule.keys()) {
-      for (const pos of roles) {
-        const row = evaluate({team, pos, id: team + '-' + pos, name: ''});
-        if (row.targets || row.watches) streamers.push(row);
+    if (!config?.rosterOnly) {
+      // Other roles use the same dates, stat and weights. Only the manually
+      // selected position affects the calendar, totals and roster ordering.
+      for (const row of rows) {
+        const p = row.player;
+        if (!Array.isArray(p.positions) || p.positions.length < 2) continue;
+        row.rolePicks = p.positions.filter(pos => roles.includes(pos)).map(pos => ({
+          pos, best: pos === p.pos ? row.best : evaluate({...p, pos}).best
+        }));
+      }
+      for (const team of schedule.keys()) {
+        for (const pos of roles) {
+          const row = evaluate({team, pos, id: team + '-' + pos, name: ''});
+          if (row.targets || row.watches) streamers.push(row);
+        }
       }
     }
     return {dates, truncated: !span || dates.length < span, rows, streamers: streamers.sort(compare),
       ...(fullWeek ? {weekStart: shift(start, 0), weekEnd: shift(start, 6)} : {}),
       unratedPositions: points?.unrated ?? []};
   }
-  return {plan};
+
+  // Changes in the marker are meaningful only when both formats count one
+  // game. Use the same Monday–Sunday span even from the rolling calendar.
+  function previewWeek(roster, date, current, draft) {
+    if (!current?.weekly || !draft?.weekly || !current.weights || !draft.weights) return null;
+    const week = weights => plan(roster, date, 7, 'fp', {weekly:true, fullWeek:true, rosterOnly:true, weights});
+    const before = week(current.weights), after = week(draft.weights);
+    // Reweighting can reorder players. Their roster objects stay the same.
+    const original = new Map(before.rows.map(row => [row.player, row.best]));
+    const changes = [], unrated = new Set();
+    let checked = 0;
+    for (const {player, best:next, games} of after.rows) {
+      if (!games.length) continue;
+      const prior = original.get(player);
+      if (!prior || !next) { unrated.add(player.pos); continue; }
+      checked++;
+      if (prior.date === next.date) continue;
+      // The shift in the margin, not the largest term of the new score,
+      // explains a switch. A stiffer turnover penalty can favor fewer TOV.
+      const line = g => data.dv[g.opp][player.pos];
+      const drivers = [];
+      for (const k of [...categories, 'tov']) {
+        const change = draft.weights[k] - current.weights[k];
+        if (!change) continue;
+        const shift = change * (line(next)[k] - line(prior)[k]);
+        if (shift > 0) drivers.push({k, shift});
+      }
+      drivers.sort((a,b) => b.shift - a.shift);
+      changes.push({player, prior, next, driver:drivers[0]});
+    }
+    const {dates, weekStart, weekEnd, truncated} = after;
+    return {dates, weekStart, weekEnd, truncated, checked, unrated:[...unrated], changes};
+  }
+  return {plan, previewWeek};
 }

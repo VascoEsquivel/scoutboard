@@ -1,13 +1,34 @@
 import {readFileSync as read, writeFileSync as write} from "node:fs";
 import {pathToFileURL} from 'node:url';
 import {validateSchedule} from './refresh-schedule.mjs';
-import {validateHistory} from './refresh-history.mjs';
+import {validateHistory,warning} from './refresh-history.mjs';
 import {validatePositions} from './refresh-positions.mjs';
 import {teamRates} from './final-box.mjs';
+import {groupRows,logCoverage,validatePlayerLog} from './player-log.mjs';
+import {scorecard,walkForward} from './model.mjs';
 import assert from "node:assert/strict";
+// Form's ratings report card. It needs a player log with history's cutoff,
+// only history's games, at least 98% of them and every one exact; cov says how
+// many of history's games are logged. Anything else hides the card and never
+// stops the build. Only the build command reports why, so test runs add no
+// duplicate annotations.
+function reportCard(history,file,warn){
+  try{
+    const log=validatePlayerLog(JSON.parse(read(file,'utf8')),history,{coverage:true});
+    const base=scorecard(walkForward(groupRows(history,log),{through:history.through}));
+    assert.ok(base!==null,'fewer than two complete test weeks');
+    const card={...base,cov:logCoverage(log,history)};
+    const size=JSON.stringify(card).length;
+    assert.ok(size<=3072,'scorecard is '+size+' characters, over the 3072 limit');
+    return card;
+  }catch(e){
+    warn(warning('Ratings report card hidden ('+(e?.message??e)+').'));
+    return null;
+  }
+}
 // Tests that rely on exact December 19 rankings use the original bundled calendar.
 // Each source keeps its own cutoff, including the dated tracking/PPP snapshot.
-export function assembleData({fixture=false}={}){
+export function assembleData({fixture=false,playerLog='player-log.json',warn=()=>{}}={}){
 const data=JSON.parse(read('snapshot.json','utf8'));
 data.statsEdition=data.date;
 data.trackingDate=data.playDate=data.boxDate;
@@ -39,6 +60,7 @@ if(!fixture){
     data.pos[id]={pg:pg.ast,pg3:pg.pm,pgpts:pg.pts,pgto:pg.tov};
     for(const [role,line] of Object.entries(data.dv[id]))data.pos[id]['reb'+role.toLowerCase()]=line.reb;
   }
+  data.scorecard=reportCard(history,playerLog,warn);
 }else{
   const positions=JSON.parse(read('position.json','utf8'));
   const offense=JSON.parse(read('offense.json','utf8'));
@@ -47,7 +69,7 @@ if(!fixture){
   assert.equal(offense.asOf,data.boxDate);
   assert.equal(recent.asOf,data.boxDate);
   Object.assign(data,{dv:positions.data,off:offense.data,off10:recent.last10,off5:recent.last5,
-    offDate:offense.asOf, sources:{positions:positions.source,attack:offense.sources}});
+    offDate:offense.asOf, sources:{positions:positions.source,attack:offense.sources}, scorecard:null});
 }
 return data;
 }
@@ -101,7 +123,7 @@ const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fant
 return final;
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
-  const html=assemble();
+  const html=assemble({warn:message=>console.log(message)});
   write('index.html',html);
   console.log('Built Scoutboard • '+html.length+' characters');
 }

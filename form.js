@@ -73,7 +73,26 @@ function createFormView(host, data, images) {
   const rank = r => r.rank ? (r.end>r.rank?'T':'')+'#'+r.rank : '—';
   const nick = code => data.teams[code][1];
   const timeET = time => (+time.slice(0,2)%12||12)+(time.endsWith('00')?'':time.slice(2))+(+time.slice(0,2)<12?' AM':' PM')+' ET';
-  let chosen='pm', windowSize=0, activeDate, index, experiment, available;
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+  const opened = key => host.querySelector?.(`[data-fm-card="${key}"]`)?.open;
+  // The build's report card (DATA.scorecard). Anything unexpected hides it.
+  const groups=['G','F','C','TEAM'], who={G:'Guards',F:'Forwards',C:'Centers',TEAM:'Team totals'};
+  const scored=['fp','pts','reb','ast','pm','stl','blk','tov'];
+  const statName=k=>({fp:'Fantasy points',tov:'Turnovers'})[k]||names[k], short=k=>({fp:'FP',tov:'TO'})[k]||labels[k];
+  const card=(s=>{try{
+    const count=n=>Number.isSafeInteger(n)&&n>=0, unit=(x,top=1)=>Number.isFinite(x)&&x>=0&&x<=top;
+    const day=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&new Date(d+'T12:00Z').toISOString().startsWith(d);
+    // Shares and misses matter only when n > 0.
+    const rate=r=>Array.isArray(r)&&r.length===3&&count(r[0])&&(!r[0]||unit(r[1])&&unit(r[2],.5));
+    const miss=r=>count(r?.n)&&(!r.n||s.stats.every(k=>Array.isArray(r[k])&&r[k].length===4&&r[k].every(x=>unit(x,Infinity))));
+    // Optional [logged, all] games to history's cutoff, which can be after s.to. Tested games are logged.
+    const cov=c=>c==null||Array.isArray(c)&&c.length===2&&c.every(count)&&s.games<=c[0]&&c[0]<=c[1];
+    return s?.v===1&&day(s.from)&&day(s.to)&&s.from<s.to&&count(s.weeks)&&s.weeks>1&&count(s.games)&&s.games>0&&cov(s.cov)&&
+      JSON.stringify(s.base)==='["lg","off","def","both"]'&&Array.isArray(s.stats)&&s.stats.includes('fp')&&
+      new Set(s.stats).size===s.stats.length&&s.stats.every(k=>scored.includes(k))&&s.mae?.TEAM?.n>0&&
+      groups.every(g=>miss(s.mae[g])&&rate(s.pick?.[g])&&rate(s.target?.[g]?.t)&&rate(s.target?.[g]?.o))?s:null;
+  }catch{return null}})(data.scorecard);
+  let chosen='pm', windowSize=0, activeDate, index, experiment, available, stat='fp';
 
   function context(defense, row) {
     if (row.def.lift == null) return 'Incomplete comparison';
@@ -131,9 +150,8 @@ function createFormView(host, data, images) {
         <span class="fm-better">${wins} closer</span><span>${ties} tied</span><span class="fm-worse">${losses} worse</span>
         <div aria-hidden="true"><i style="flex:${wins}"></i><i style="flex:${ties}"></i><i style="flex:${losses}"></i></div>
       </div>`;
-    const open = host.querySelector?.('.fm-model')?.open;
     const methodOpen = host.querySelector?.('.fm-method')?.open;
-    return `<details class="fm-model"${open?' open':''}>
+    return `<details class="fm-model" data-fm-card="threes"${opened('threes')?' open':''}>
       <summary>Does opponent history help predict threes?<span>${dayText(firstDate)} – ${dayText(lastDate)} · ${samples/2} games</span></summary>
       <div class="fm-study">
         <section><h3>Mean absolute error <small>Lower is better</small></h3>
@@ -157,6 +175,35 @@ function createFormView(host, data, images) {
         <p>Consecutive dates in the regular-season log approximate rest. They miss travel and games outside the log. This test has no pace, injury or rotation data. The two sides of a game share conditions, so small differences may be noise.</p>
       </details></details>`;
   }
+  function ratings() {
+    // Replay dates up to card.to would show later games.
+    if (!(card&&activeDate>card.to)) return '';
+    const {mae,pick,target,cov}=card, said=[[],[],[]], parts=[], count=n=>n.toLocaleString('en-US');
+    const list=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0], by=a=>' by '+list(a.map(([g,p])=>p+'% for '+g));
+    const share=([n,x,se],unit)=>(n?Math.round(100*x)+'% ± '+Math.round(100*se):'—')+`<small>${count(n)} ${unit}</small>`;
+    const table=(title,note,cols,cells)=>`<table><caption>${title} <small>${note}</small></caption><thead><tr>${['Players',...cols].map(c=>
+      `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${groups.map(g=>`<tr><th scope="row">${who[g]}</th>${cells(g)}</tr>`).join('')}</tbody></table>`;
+    const misses=table('Average miss per team game',`${statName(stat)} · ${count(mae.TEAM.n)} team games · Lower is better · ✓ smallest`,
+      ['League average','Offense only','Defense allowance','Offense + defense'],g=>{
+      if (!mae[g].n) return '<td>—</td>'.repeat(4);
+      // Best at the precision shown: equal-looking values share the mark.
+      const v=mae[g][stat], shown=v.map(x=>x.toFixed(2)), low=Math.min(...shown), p=v[1]>0?Math.round(100*(v[1]-v[3])/v[1]):0;
+      said[p>1?0:p<-1?2:1].push([who[g].toLowerCase(),Math.abs(p)]);
+      return shown.map(x=>+x===low?`<td class="fm-best"><b>${x}</b> <span aria-hidden="true">✓</span><span class="sr">, smallest</span></td>`:`<td>${x}</td>`).join('');
+    });
+    if (said[0].length) parts.push('cuts the average miss'+by(said[0]));
+    if (said[1].length) parts.push('barely changes '+(parts.length?'it':'the average miss')+' for '+list(said[1].map(x=>x[0])));
+    if (said[2].length) parts.push('raises '+(parts.length?'it':'the average miss')+by(said[2]));
+    return `<details class="fm-model" data-fm-card="ratings"${opened('ratings')?' open':''}>
+      <summary>How good are the matchup ratings?<span>${esc(dayText(card.from)+' – '+dayText(card.to))} · ${card.weeks} weeks · ${count(card.games)} games</span></summary>
+      <div class="fm-study fm-card"><section><div class="choices fm-stats" role="group" aria-label="Stat for the average miss">${scored.filter(k=>card.stats.includes(k)).map(k=>
+        `<button type="button" data-fm-stat="${k}" aria-pressed="${k===stat}" title="${statName(k)}" aria-label="${short(k)}, ${statName(k)}">${short(k)}</button>`).join('')}</div>${misses}
+        <p>For ${statName(stat).toLowerCase()}, adding the defense to the offense’s average ${parts.length>2?parts.slice(0,2).join(', ')+', and '+parts[2]:parts.join(' but ')}.</p></section>
+      <section>${table('Picks and Targets','Fantasy points · Picks: 50% = coin flip · Targets: compare with other games',['Better game picked','Target games','Other games'],g=>
+        `<td>${share(pick[g],'pairs')}</td><td>${share(target[g].t,'games')}</td><td>${share(target[g].o,'games')}</td>`)}
+        <p>Better game picked: for teams with two or more games in a week, how often the game against the defense that allows more fantasy points produced more. Target and other games: how often the group beat its own earlier average. Targets use the Form rule. ± is one standard error.</p></section></div>
+      <p>Each Monday, using only earlier games, we predict each team’s guard, forward, center and team totals for the week four ways: the league average, the offense’s own average, what the defense allows, and the offense’s average shifted by how far the defense is from average. Positions follow ESPN box scores.${cov?` Verified player lines cover ${cov[0]<cov[1]?count(cov[0])+' of':'all'} ${count(cov[1])} games played through ${esc(dayText(data.history.through))}.`:''}</p></details>`;
+  }
   function render(date) {
     if (!data.history) {host.innerHTML='<p>Team game logs are unavailable in this edition.</p>';return}
     if(activeDate!==date){
@@ -175,7 +222,7 @@ function createFormView(host, data, images) {
       <div class="fm-note"><div><b>${names[chosen]}</b> · Both offenses per game. #1 means most scored or allowed. T indicates a tie.</div>
       <div>${cut?'Results through '+dayText(cut)+' · '+index.games.length+' games':'No earlier results'} · <a href="https://www.espn.com/nba/scoreboard" target="_blank" rel="noopener noreferrer">ESPN</a></div></div>
       ${windowSize===5?'<p class="fm-warning">Five games are a small sample. Positive ratings stop at Watch.</p>':''}
-      ${replay()}
+      ${replay()}${ratings()}
       ${!cut||!games.length?`<p class="fm-empty">${!games.length?'No games scheduled on '+dayText(date)+'.':'No prior games in the sample.'}</p>`:
       games.map(([away,home,tip])=>`<article class="fm-match"><div class="fm-vs"><b>${away} at ${home}</b><span>${timeET(tip)}</span></div>
       <div class="fm-pair">${side(away,home)}${side(home,away)}</div></article>`).join('')}
@@ -185,12 +232,13 @@ function createFormView(host, data, images) {
   host.addEventListener('click',event=>{
     const b=event.target.closest('button');
     if (!b) return;
-    const {fmMetric,fmSpan}=b.dataset;
+    const {fmMetric,fmSpan,fmStat}=b.dataset;
     if (available?.includes(fmMetric)) chosen=fmMetric;
     else if (periods.some(([n])=>n===Number(fmSpan))) windowSize=Number(fmSpan);
+    else if (card?.stats.includes(fmStat)) stat=fmStat;
     else return;
     render(activeDate);
-    host.querySelector(fmMetric?`[data-fm-metric="${chosen}"]`:`[data-fm-span="${windowSize}"]`)?.focus({preventScroll:true});
+    host.querySelector(fmMetric?`[data-fm-metric="${chosen}"]`:fmSpan?`[data-fm-span="${windowSize}"]`:`[data-fm-stat="${stat}"]`)?.focus({preventScroll:true});
   });
   return {render};
 }

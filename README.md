@@ -1,8 +1,8 @@
-# Scoutboard · v4.1.0
+# Scoutboard · v4.2.0
 
 [Matchups](https://vascoesquivel.github.io/scoutboard/) · [Form](https://vascoesquivel.github.io/scoutboard/#form) · [Court](https://vascoesquivel.github.io/scoutboard/#court) · [Fantasy planner](https://vascoesquivel.github.io/scoutboard/#fantasy) · [Lock-In](https://vascoesquivel.github.io/scoutboard/#lock)
 
-**Form** puts the two offenses side by side for every game. Compare points, assists, rebounds, offensive and defensive rebounds, steals, blocks, three-point makes, attempts and accuracy over the season or the last 10 or 5 finished games. The REB view also shows the offensive and defensive split. For made threes, see how much of the gap comes from attempts and how much from conversion. Selecting an earlier date excludes that date’s results and all later games.
+**Form** puts the two offenses side by side for every game. Compare points, assists, rebounds, offensive and defensive rebounds, steals, blocks, three-point makes, attempts and accuracy over the season or the last 10 or 5 finished games. The REB view also shows the offensive and defensive split. For made threes, see how much of the gap comes from attempts and how much from conversion. Selecting an earlier date excludes that date’s results and all later games. The report card **How good are the matchup ratings?** tests the ratings against real results, week by week.
 
 **Court** shows all five positions for one offense. Select a position, switch sides or compare the same team's opponents across the whole week. Percentages compare each defense with the 30-team mean at that position. A share bar splits the defense's per-game allowance for the selected stat across the five positions.
 
@@ -11,6 +11,13 @@
 Scoutboard helps you find which NBA defenses allow the most assists, steals, blocks, threes, rebounds and points. Select a game or compare all 30 teams. Switch to **All 5** to compare positions side by side, then select a cell for the matchup breakdown. The watchlist, rankings and fantasy calendar work entirely in the browser.
 
 Select the version beside the logo to compare the installed build with the published version and check the dates covered by the data. The version check requests a small public file from GitHub Pages. It sends no roster or league settings.
+
+## What's new in v4.2.0
+
+- **Ratings report card.** Form adds **How good are the matchup ratings?** It replays the season one week at a time, using only earlier games each week. For guards, forwards, centers and team totals it shows how far off four predictions were on average, how often the defense rating picked the better of a team's games in the same week, and whether Target games beat the offense's own average more often than other games. The card appears once at least 98% of the season's games have verified player lines, and it says how many games have them. See [the method](#matchup-ratings-report-card).
+- **Player box scores are now kept.** The card is built from each game's public player box scores. Scoutboard used to check these lines and discard them. It now stores them in `player-log.json`. Players who did not play get only a category code, never ESPN's reason text. See [DATA.md](DATA.md#player-box-score-log).
+- **ESPN corrections.** When ESPN corrects a finished game's box score and the corrected numbers add up, the game history now follows the correction. See [DATA.md](DATA.md#espn-corrections).
+- **New logs for later versions.** Each workflow run also saves ESPN's injury report as status codes in `status-log.ndjson` and keeps a dated copy of each position table in `archive/`. The page does not use them yet.
 
 ## Plan a lineup
 
@@ -67,6 +74,7 @@ The calendar covers three Monday–Sunday weeks in Eastern time. Form uses a log
 | --- | --- |
 | Calendar and Form | [ESPN scoreboard](https://www.espn.com/nba/scoreboard) and [refresh methodology](DATA.md). Check [NBA schedule](https://www.nba.com/schedule) for late changes. |
 | Team box scores and offense | ESPN game summaries checked against the scoreboard. See [DATA.md](DATA.md). |
+| Player box scores for the ratings report card | The same ESPN game summaries, kept in `player-log.json`. See [DATA.md](DATA.md#player-box-score-log). |
 | Position totals | [ArchivePicks](https://archivepicks.com/research/nba/defense-vs-position), refreshed with the schedule |
 | Shooting by defender distance through December 18 | [NBA tracking](https://www.nba.com/stats/teams/opponent-shots-closest-defender) |
 | Defensive pick-and-roll play types through December 18 | [Synergy ball handler](https://www.nba.com/stats/teams/ball-handler?TypeGrouping=defensive) and [roll man](https://www.nba.com/stats/teams/roll-man?TypeGrouping=defensive) |
@@ -74,6 +82,19 @@ The calendar covers three Monday–Sunday weeks in Eastern time. Form uses a log
 ### Weekly forecast test
 
 The expandable report in Form asks whether opponent history helps predict team three-point attempts and makes. The first six weeks build history. Each Monday the estimates are frozen using earlier weeks only, then both teams in each game are scored through Sunday or the data cutoff. Both teams need eight prior games. Three estimates are compared: the offense alone, then adding home or road and rest, then adding the opponent. Makes are estimated attempts times estimated accuracy. The offense's accuracy includes 80 prior attempts at the other teams' combined rate, and each adjustment includes ten average team games of zero effect. Results use mean absolute error per team-game and count how often the opponent adjustment was closer or worse. This retrospective test has no pace, injury or rotation data and leaves matchup ratings unchanged.
+
+### Matchup ratings report card
+
+The second report in Form, **How good are the matchup ratings?**, checks the ratings against real results. It splits each team's box score into guards, forwards and centers, using ESPN's position for each player, plus the team total. Games before November 16 only build history. From then on, each Monday the card predicts every team's totals for that week four ways, using only earlier games:
+
+- **League average**: the average across all teams.
+- **Offense only**: the team's own average.
+- **Defense allowance**: what the opponent allows on average.
+- **Offense + defense**: the team's own average, moved by how far the opponent's allowance is from the league average.
+
+It then shows the average miss per team game for fantasy points (Sleeper weights) and each stat. Lower is better. **Better game picked** looks at teams with two or more games in the same week and counts how often the game against the defense that allows more fantasy points produced more. 50% is a coin flip. **Target games** and **Other games** show how often each group beat its own earlier average, in games Form's Target rule flags and in all the rest. Beating an average is not a coin flip, so compare Target games with other games rather than with 50%. The Target rule is applied to the group's fantasy points as of that Monday. Only complete Monday–Sunday weeks count. ± is one standard error, a measure of sampling noise. For Better game picked it treats each team's week as one unit, because the pairs in that week share games. The ratings use plain averages, with no adjustment for strength of schedule, injuries, pace or minutes.
+
+The card needs verified player lines for at least 98% of the games in the history, and it says how many games have them. Otherwise it stays hidden and Form looks as it did before. When you pick an earlier date in Form, the card is hidden on dates up to its last test day, because it uses later games.
 
 ## Run locally
 
@@ -86,8 +107,8 @@ node build.mjs
 node --test test*.mjs
 ```
 
-The build validates the bundled JSON files and inlines the CSS and JavaScript modules in `template.html`. It writes a standalone `index.html`. The original calendar is retained for regression tests. To refresh data locally, run `node refresh-schedule.mjs`, `node refresh-history.mjs` and `node refresh-positions.mjs` before building.
+The build validates the bundled JSON files and inlines the CSS and JavaScript modules in `template.html`. It writes a standalone `index.html`. The original calendar is retained for regression tests. To refresh data locally, run `node refresh-schedule.mjs`, `node refresh-history.mjs` and `node refresh-positions.mjs` before building. Then `node refresh-players.mjs --backfill` fills in the player log, and `node refresh-players.mjs --check` confirms that it is in step with the history and covers at least 98% of its games. `node refresh-status.mjs` and `node archive-positions.mjs` add to the injury report log and the position archive. [DATA.md](DATA.md) describes every command and file.
 
-The [Pages workflow](.github/workflows/scoutboard.yml) runs on pushes to main, manual dispatch and twice a day at 12:23 and 17:23 UTC. It validates and tests before publishing only the built page and version file. An unsuccessful job leaves the previous deployment in place. Scheduled builds do not write to the source branch. Each run also refreshes the schedule, verified team totals and position table. If a source is unavailable, the last valid file and its date stay in use. The workflow requires GitHub Actions as the Pages source. Tracking and play-type data require a separate update.
+The [Pages workflow](.github/workflows/scoutboard.yml) runs on pushes to main, manual dispatch and twice a day at 12:23 and 17:23 UTC. It validates and tests before publishing only the built page and version file. An unsuccessful job leaves the previous deployment in place. Scheduled builds do not write to the source branch. Each run also refreshes the schedule, verified team totals, position table and player log, saves the injury report and archives the position table. The player log, injury report log and position archive carry over between runs in the workflow cache. If a source is unavailable, the last valid file and its date stay in use. The workflow requires GitHub Actions as the Pages source. Tracking and play-type data require a separate update.
 
 Independent project. Team marks from NBA.com belong to their respective owners. Scoutboard has no affiliation with the NBA or its teams.

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { addFinals, extraStats, loadBox, validateFinal } from './final-box.mjs';
+import { addFinals, dataFailure, extraStats, loadBox, reconcile, validateFinal } from './final-box.mjs';
+import { mergeLines, pruneLog, readPlayerLog, serializeLog, validatePlayerLog } from './player-log.mjs';
 import {
   atomicWrite, easternTime, fetchScoreboard, matchup, scheduleSource, verifyScoreboard
 } from './refresh-schedule.mjs';
@@ -10,9 +12,28 @@ const opener = '2026-10-20';
 const finale = '2027-04-11';
 const cupFinal = '401909456';
 const historyFile = fileURLToPath(new URL('history.json', import.meta.url));
+// ESPN corrects some box scores a day or two after a game. Every run re-checks
+// the saved games of the last three ET days. It stops after two network
+// failures in a row, or once two minutes have passed.
+const recheckDays = 3;
+const recheckNetworkLimit = 2;
+const recheckMs = 120000;
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
+}
+
+// GitHub reads ::warning:: lines as annotations. Escape the text so that no
+// message can end the annotation and start another workflow command.
+export function warning(message) {
+  return '::warning::' + String(message).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+}
+// Plain log lines carry error text on one line, so it can never start a workflow command.
+const oneLine = error => String(error?.message ?? error).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+
+// One game per line keeps each daily diff small.
+export function serializeHistory({ through, games }) {
+  return `{"through":"${through}","source":"${scheduleSource}","games":[\n${games.map(g => JSON.stringify(g)).join(',\n')}\n]}\n`;
 }
 
 function shift(day, delta) {
@@ -110,10 +131,103 @@ async function existing(output, teamCodes) {
   }
 }
 
+// ESPN may correct a box score after history saved it. Saved games of the last
+// three ET days that this run did not download are fetched again and reconciled.
+// A self-consistent correction replaces the game's team lines, and lines that
+// verify go to the player log. Bounded, and never throws: any problem leaves
+// that game as saved.
+async function recheckRecent(history, downloaded, load, codes, max, now) {
+  const result = { history, lines: new Map(), corrected: [], skipped: [] };
+  try {
+    const since = shift(history.through, 1 - recheckDays);
+    const recent = history.games.filter(g => g.date >= since && !downloaded.has(g.id));
+    const queue = recent.slice(Math.max(0, recent.length - max));
+    const deadline = +now() + recheckMs;
+    // The games a stop leaves unchecked stay as saved too.
+    const stop = (from, message) => {
+      const error = new Error(message);
+      result.skipped.push(...queue.slice(from).map(g => ({ id: g.id, error })));
+    };
+    let streak = 0;
+    for (const [index, g] of queue.entries()) {
+      if (+now() > deadline) {
+        stop(index, `Re-check stopped after ${recheckMs / 1000} seconds`);
+        break;
+      }
+      let raw;
+      try {
+        raw = await load(g);
+      } catch (error) {
+        result.skipped.push({ id: g.id, error });
+        streak = dataFailure(error) ? 0 : streak + 1;
+        if (streak === recheckNetworkLimit) {
+          stop(index + 1, `Re-check stopped after ${recheckNetworkLimit} network failures in a row`);
+          break;
+        }
+        continue;
+      }
+      streak = 0;
+      try {
+        const { game, lines, changed } = reconcile(g, raw);
+        if (changed.length) {
+          const games = result.history.games.map(x => (x.id === g.id ? game : x));
+          result.history = validateHistory({ ...result.history, games }, codes);
+          result.corrected.push({ id: g.id, changed });
+        }
+        result.lines.set(g.id, lines);
+      } catch (error) {
+        result.skipped.push({ id: g.id, error });
+      }
+    }
+    return result;
+  } catch (error) {
+    return { history, lines: new Map(), corrected: [], skipped: [{ id: 'recent games', error }] };
+  }
+}
+
+// The player log follows history when it passes the report card's coverage
+// check against the previous history and every new game has verified lines.
+// Otherwise refresh-players fills the gap later. Re-checked games take their
+// current lines, so ESPN's corrections reach the log too. Returns the new text,
+// the reason, or nothing: no log, nothing changed, or an unchanged history that
+// the log cannot follow anyway. Never throws, so it can never stop history from
+// being written.
+async function extendPlayerLog(file, previous, history, lines, rechecked, moved) {
+  try {
+    const saved = await readPlayerLog(file);
+    if (saved === null) return {};
+    check(previous, 'no earlier verified history');
+    validatePlayerLog(saved, previous, { coverage: true });
+    const known = new Set(previous.games.map(g => g.id));
+    let next = saved;
+    let added = 0;
+    for (const { id } of history.games) {
+      if (known.has(id)) {
+        if (rechecked.has(id)) next = mergeLines(next, id, rechecked.get(id));
+        continue;
+      }
+      const { value, error } = lines.get(id) ?? {};
+      check(value, `game ${id} has no player lines${error ? `: ${error.message}` : ''}`);
+      next = mergeLines(next, id, value);
+      added++;
+    }
+    // Replaced lines can leave a player in no game.
+    next = validatePlayerLog(pruneLog(next, history), history, { coverage: true });
+    const text = serializeLog(next);
+    if (text === serializeLog(saved)) return {};
+    const same = id => JSON.stringify(next.games[id]) === JSON.stringify(saved.games[id]);
+    return { text, added, updated: [...rechecked.keys()].filter(id => !same(id)).length };
+  } catch (error) {
+    return moved ? { reason: error?.message ?? String(error) } : {};
+  }
+}
+
 export async function refreshHistory({
   now = () => new Date(), output = historyFile, load = fetchScoreboard,
-  loadSummary = load === fetchScoreboard ? loadBox : undefined
+  loadSummary = load === fetchScoreboard ? loadBox : undefined,
+  playerLog = join(dirname(output), 'player-log.json'), log = console, recheckMax = 45
 } = {}) {
+  check(Number.isSafeInteger(recheckMax) && recheckMax >= 0, 'Invalid re-check limit');
   const { teams } = JSON.parse(await readFile(new URL('snapshot.json', import.meta.url), 'utf8'));
   const codes = Object.keys(teams);
   const yesterday = shift(easternTime(now()).date, -1);
@@ -122,9 +236,11 @@ export async function refreshHistory({
   const previous = await existing(output, codes);
   if (previous) {
     check(previous.through <= through, 'Saved history extends beyond the previous ET day');
-    if (previous.through === through && (!loadSummary || previous.games[0].a.or != null)) return previous;
+    // Up to date. With box scores, recent games are still re-checked below.
+    if (previous.through === through && !loadSummary) return previous;
   }
-  const games = previous?.games ?? [];
+  // A copy: the player log is checked against the previous history as saved.
+  const games = [...(previous?.games ?? [])];
   const ids = new Set(games.map(g => g.id));
   const days = [];
   const start = previous ? shift(previous.through, 1) : opener;
@@ -144,11 +260,45 @@ export async function refreshHistory({
       throw new Error(`ESPN NBA history for ${day}: ${error.message}`, { cause: error });
     }
   }
-  const finals = loadSummary ? await addFinals(games, loadSummary) : games;
-  const history = validateHistory({ through, source: scheduleSource, games: finals }, codes);
-  // One game per line keeps each daily diff small.
-  const rows = history.games.map(g => JSON.stringify(g)).join(',\n');
-  await atomicWrite(output, `{"through":"${through}","source":"${scheduleSource}","games":[\n${rows}\n]}\n`);
+  // Each downloaded box score also hands over its player lines, or the error.
+  const lines = new Map();
+  const sink = (id, value, error) => {
+    lines.set(id, { value, error });
+  };
+  const finals = loadSummary ? await addFinals(games, loadSummary, sink) : games;
+  const fresh = validateHistory({ through, source: scheduleSource, games: finals }, codes);
+  const recheck = loadSummary ? await recheckRecent(fresh, lines, loadSummary, codes, recheckMax, now) : null;
+  const history = recheck?.history ?? fresh;
+  const text = serializeHistory(history);
+  const moved = !previous || serializeHistory(previous) !== text;
+  // The new log is complete and verified before any write. History is written
+  // first, whatever happens to the log, so the log is never ahead of it. An
+  // unchanged history is not written again.
+  const players = await extendPlayerLog(playerLog, previous, history, lines, recheck?.lines ?? new Map(), moved);
+  if (moved) await atomicWrite(output, text);
+  for (const { id, changed } of recheck?.corrected ?? []) {
+    log.log(`History updated for game ${id} from ESPN's corrected box score: ${changed.join(', ')}.`);
+  }
+  const skipped = recheck?.skipped ?? [];
+  if (skipped.length) {
+    log.log(`${skipped.length} recent game${skipped.length === 1 ? '' : 's'} could not be re-checked and ` +
+      `stay${skipped.length === 1 ? 's' : ''} as saved. ${skipped[0].id}: ${oneLine(skipped[0].error)}`);
+  }
+  if (players.text !== undefined) {
+    try {
+      await atomicWrite(playerLog, players.text);
+    } catch (error) {
+      players.reason = error.message;
+    }
+  }
+  if (players.reason !== undefined) {
+    log.log(warning(`Player log not extended (${players.reason}); refresh-players will backfill.`));
+  } else if (players.text !== undefined) {
+    const { added, updated } = players;
+    const rechecked = `${updated} re-checked game${updated === 1 ? '' : 's'}`;
+    log.log(moved ? `Player log extended through ${through} with ${added} new game${added === 1 ? '' : 's'}` +
+      `${updated ? ` and ${rechecked} updated` : ''}.` : `Player log updated with ${rechecked}.`);
+  }
   return history;
 }
 

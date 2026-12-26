@@ -31,13 +31,13 @@ jobs:
           path: |
             schedule.json
             history.json
-            positions-current.json
-          key: nba-2026-v2-${{ hashFiles('schedule.json', 'history.json', 'positions-current.json', 'refresh-*.mjs', 'final-box.mjs') }}-${{ github.run_id }}
+          key: nba-2026-v2-${{ hashFiles('schedule.json', 'history.json', 'refresh-*.mjs', 'final-box.mjs') }}-${{ github.run_id }}
           restore-keys: |
-            nba-2026-v2-${{ hashFiles('schedule.json', 'history.json', 'positions-current.json', 'refresh-*.mjs', 'final-box.mjs') }}-
-      # Player lines, injury snapshots and dated position tables must survive
-      # code changes, so this key never hashes code. Each successful run saves
-      # a newer copy, re-run attempts included.
+            nba-2026-v2-${{ hashFiles('schedule.json', 'history.json', 'refresh-*.mjs', 'final-box.mjs') }}-
+      # Player lines and injury snapshots must survive code changes, so this key
+      # never hashes code. Each successful run saves a newer copy, re-run attempts
+      # included. Keep the path list as it is, archive/ too: GitHub matches a cache
+      # by its exact paths, so an edit would lose every saved injury snapshot.
       - uses: actions/cache@v6
         with:
           path: |
@@ -47,16 +47,14 @@ jobs:
           key: nba-2027-players-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             nba-2027-players-v1-
-      - name: Refresh schedule, verified team totals, positions, player lines and injury report
+      - name: Refresh schedule, verified team totals, player lines and injury report
         run: |
           if node refresh-schedule.mjs; then
             node refresh-history.mjs || echo "::warning::Using the last verified team history with its original cutoff."
-            node refresh-positions.mjs || echo "::warning::Using the last verified position table with its original cutoff."
           else
             echo "::warning::Calendar unavailable. Keeping the last complete edition and its dates."
           fi
           timeout 420 node refresh-players.mjs --backfill || echo "::warning::Player log backfill stopped early. The next run continues from the last saved game."
-          node archive-positions.mjs || echo "::warning::Position table not archived this run."
           node refresh-status.mjs || echo "::warning::Injury report not logged this run."
       - name: Test the new edition
         run: |

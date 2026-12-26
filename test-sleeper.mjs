@@ -60,6 +60,23 @@ test('Sleeper float32 scoring values are stored as the intended decimal', () => 
   assert.ok(Math.abs(s.weights.blk - 1 / 3) < 1e-6 && s.weights.blk !== 0.3333);
 });
 
+test('a player with two positions starts in Sleeper’s main one, and a refresh keeps the role chosen here', async () => {
+  const wing = directory['3000'] = {player_id: '3000', full_name: 'Two Way', team: Object.keys(teams)[0], position: 'SF', fantasy_positions: ['SG', 'SF'], sport: 'nba'};
+  const env = setup({players: ['1000', '3000']}), player = () => env.panel.players().find(p => p.pid === '3000');
+  const refresh = async () => {env.advance(25 * 3600000); await env.panel.onVisit()};
+  await connect(env);
+  assert.deepEqual([player().pos, ...player().positions], ['SF', 'SF', 'SG']);
+  assert.ok(env.panel.selectRole('sl-3000', 'SG'));
+  assert.ok(!env.panel.selectRole('sl-3000', 'C'));
+  await refresh();
+  assert.equal(player().pos, 'SG');
+  // Sleeper drops the chosen position, so its main one takes over.
+  wing.fantasy_positions = ['SF', 'PF'];
+  await refresh();
+  assert.deepEqual([player().pos, ...player().positions], ['SF', 'SF', 'PF']);
+  delete directory['3000'];
+});
+
 test('auto-check applies a trade even when an unmatched player stays on the roster', async () => {
   const env = setup();
   await connect(env);

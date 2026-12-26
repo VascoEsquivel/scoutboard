@@ -6,8 +6,8 @@ import {tmpdir} from 'node:os';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {summarySource} from './final-box.mjs';
 import {
-  coverageNeeded, emptyLog, fpWeights, groupRows, logCoverage, mergeLines, playerLogFile, pruneLog, readPlayerLog,
-  serializeLog, validatePlayerLog, writePlayerLog
+  coverageNeeded, emptyLog, fpWeights, groupRows, logCoverage, mergeLines, playerLogFile, positionTable, pruneLog,
+  readPlayerLog, serializeLog, starterRows, validatePlayerLog, writePlayerLog
 } from './player-log.mjs';
 
 // Offline only: synthetic games, never the real player-log.json.
@@ -275,6 +275,22 @@ test('groupRows splits each team-game into G, F, C and TEAM with exact sums and 
   log.players[1009][1]='';
   assert.throws(()=>groupRows(history,log),/Player 1009 in game 401900001 has no G, F or C position/);
 });
+test('starterRows lists each starter once per game, with his line, his group and both teams',()=>{
+  const {history,log}=fixture(), rows=starterRows(history,log);
+  assert.deepEqual(rows[0],{id:'401900001',date:'2026-10-20',player:1001,g:'G',off:'BOS',def:'DET',pts:23,reb:4,ast:7,pm:3,stl:2,blk:0,tov:3});
+  // Away, then home, in history order. The four bench players of each side never count.
+  assert.deepEqual(rows.map(r=>[r.id,r.player,r.g,r.off,r.def].join(' ')),[
+    ['401900001',1000,'BOS','DET'],['401900001',2000,'DET','BOS'],['401900002',3000,'PHI','NYK'],
+    ['401900002',4000,'NYK','PHI'],['401900003',2000,'DET','BOS'],['401900003',1000,'BOS','DET']
+  ].flatMap(([id,base,off,def])=>['G','G','F','F','C'].map((g,i)=>[id,base+i+1,g,off,def].join(' '))));
+  // Groups follow the players map, and missing games are skipped.
+  log.players[1001][1]='F';
+  delete log.games['401900002'];
+  const moved=starterRows(history,log);
+  assert.equal(moved.length,20);
+  assert.deepEqual(moved.filter(r=>r.player===1001).map(r=>[r.g,r.off,r.def]),[['F','BOS','DET'],['F','BOS','DET']]);
+});
+
 test('serializeLog writes one player and one game per line, in numeric order, and round-trips',()=>{
   const {log}=fixture();
   const text=serializeLog(log);
@@ -333,4 +349,89 @@ test('reads a missing log as null and writes atomically, never replacing a good 
   await assert.rejects(readPlayerLog(file),/Player log is not valid JSON/);
   await mkdir(join(dir,'folder.json'));
   await assert.rejects(readPlayerLog(join(dir,'folder.json')),{code:'EISDIR'});
+});
+
+// Thirty teams, fifteen games a day from Nov 1. Every guard line differs by team and day.
+const codes=Array.from({length:30},(_,i)=>'T'+String(i).padStart(2,'0'));
+function everyTeam(days=12){
+  const history={through:'2026-11-'+String(days).padStart(2,'0'),games:[]}, log=emptyLog(history.through);
+  for(let d=0;d<days;d++)for(let i=0;i<15;i++){
+    const [x,y]=[i,15+(i+d)%15], id=String(401910000+100*d+i), A=side(100*(x+1),d), H=side(100*(y+1),x);
+    history.games.push({id,date:'2026-11-'+String(d+1).padStart(2,'0'),away:codes[x],home:codes[y],a:A.team,h:H.team});
+    Object.assign(log.players,A.players,H.players);
+    log.games[id]={a:A.rows,h:H.rows,dnp:[]};
+  }
+  return {history,log};
+}
+// The table again, straight from the rows of the games given.
+function added(log,games){
+  const empty=()=>Object.fromEntries(Object.keys(fpWeights).map(k=>[k,0]));
+  const data=Object.fromEntries(codes.map(t=>[t,{n:0,G:empty(),F:empty(),C:empty()}]));
+  for(const {id,away,home} of games)for(const [rows,def] of [[log.games[id].a,home],[log.games[id].h,away]]){
+    data[def].n++;
+    for(const row of rows)for(const k of Object.keys(fpWeights))data[def][log.players[row[0]][1]][k]+=row[columns.indexOf(k)+1];
+  }
+  return data;
+}
+test('the position table adds up every verified game by the group of each opposing player',()=>{
+  const {history,log}=everyTeam(), table=positionTable(log,history);
+  assert.deepEqual(table,{through:'2026-11-12',data:added(log,history.games)});
+  assert.deepEqual(Object.keys(table.data),codes);
+  assert.ok(codes.every(t=>table.data[t].n===12));
+  // By hand: nine players a game, four guards with 23+16+9+3 points. The visitors' first guard adds the day's bonus.
+  assert.equal(table.data.T15.G.pts,12*51+66);
+  assert.deepEqual([table.data.T15.F.pts,table.data.T15.C.reb],[12*36,12*16]);
+  // The same totals as the rows behind the ratings.
+  for(const g of ['G','F','C'])for(const k of Object.keys(fpWeights))
+    assert.equal(table.data.T03[g][k],groupRows(history,log).filter(r=>r.def==='T03'&&r.g===g).reduce((n,r)=>n+r[k],0));
+});
+test('a game that fails a check is left out, and nothing else is',()=>{
+  for(const change of [
+    (l,id)=>{delete l.games[id]},(l,id)=>{l.games[id].a[0][2]+=1},(l,id)=>{l.games[id].h[2][1]+=40},
+    (l,id)=>{l.games[id].dnp.push([l.games[id].a[0][0],0,0])},(l,id)=>{l.games[id]=null}
+  ]){
+    const {history,log}=everyTeam(), id=history.games[20].id, copy=structuredClone(log);
+    change(copy,id);
+    const {through,data}=positionTable(copy,history), {away,home}=history.games[20];
+    assert.deepEqual({through,data},{through:'2026-11-12',data:added(log,history.games.filter(g=>g.id!==id))});
+    assert.deepEqual(codes.filter(t=>data[t].n!==12).sort(),[away,home].sort());
+  }
+  // Games and players that history does not know, and the log's own cutoff, change nothing.
+  const {history,log}=everyTeam(), table=positionTable(log,history);
+  assert.deepEqual(positionTable({...log,through:'2026-11-03',games:{...log.games,'401999999':log.games['401910000']},
+    players:{...log.players,9999:['Nobody Used','']}},history),table);
+});
+test('the cutoff is the last day with a verified game by which 98% are in',()=>{
+  const {history,log}=everyTeam(), at=day=>history.games.filter(g=>g.date.endsWith('-'+day)).map(g=>g.id);
+  const table=(...ids)=>positionTable(without(log,...ids),history), kept=(day,...ids)=>added(log,history.games.filter(g=>g.date<=day&&!ids.includes(g.id)));
+  // 180 games need 177. The first 150 need 147, and the first 165 need 162.
+  const late=at('12');
+  assert.deepEqual(table(...late.slice(0,3)),{through:'2026-11-12',data:kept('2026-11-12',...late.slice(0,3))});
+  assert.deepEqual(table(...late.slice(0,4)),{through:'2026-11-11',data:kept('2026-11-11')});
+  assert.deepEqual(table(...late),{through:'2026-11-11',data:kept('2026-11-11')});
+  assert.deepEqual(table(...late,...at('11')),{through:'2026-11-10',data:kept('2026-11-10')});
+  // Four holes on Nov 2 leave 26 of 30, and by the end 176 of 180: only Nov 1 is ever covered well enough.
+  assert.throws(()=>table(...at('02').slice(0,4)),{message:'Player log has fewer than ten verified games for a team'});
+  // One hole on Nov 5 still leaves 74 of 75, so the table runs to the end without that game.
+  assert.deepEqual(table(at('05')[2]),{through:'2026-11-12',data:kept('2026-11-12',at('05')[2])});
+  // A quiet last day: the only game played is missing, though 98% of the season is in.
+  const longer={...history,games:[...history.games,{...history.games[0],id:'401920000',date:'2026-11-13'}]};
+  assert.deepEqual(positionTable(log,longer),{through:'2026-11-12',data:kept('2026-11-12')});
+  // Days without games move history's cutoff and the log's. The table keeps the date of its last game.
+  const later='2026-11-14';
+  assert.deepEqual(positionTable({...log,through:later},{...history,through:later}),{through:'2026-11-12',data:kept('2026-11-12')});
+});
+test('the position table needs a sound log, all thirty teams and ten games each',()=>{
+  const {history,log}=everyTeam(), short={message:'Player log has fewer than ten verified games for a team'};
+  assert.throws(()=>positionTable(null,history),/exactly season/);
+  assert.throws(()=>positionTable({...log,source:'https://example.org'},history),{message:'Unrecognized player log source'});
+  assert.throws(()=>positionTable({...log,players:{...log.players,101:['Player 101','PG']}},history),/Invalid name or position/);
+  assert.throws(()=>positionTable(emptyLog(history.through),history),short);
+  assert.throws(()=>positionTable(log,{games:[]}),short);
+  const first=days=>({...history,games:history.games.slice(0,15*days)});
+  assert.throws(()=>positionTable(log,first(9)),short);
+  assert.equal(positionTable(log,first(10)).data.T29.n,10);
+  // One team short of ten games hides the table for everyone. So does a league of 28.
+  assert.throws(()=>positionTable(without(log,'401910900'),first(10)),short);
+  assert.throws(()=>positionTable(log,{...history,games:history.games.filter(g=>g.away!=='T00'&&g.home!=='T00')}),short);
 });

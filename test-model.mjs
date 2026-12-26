@@ -3,71 +3,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {walkForward, scorecard} from './model.mjs';
+import {addDays, groups, league, mulberry32, shuffle, teams} from './synthetic-league.mjs';
 
 // Offline and synthetic only: nothing here reads player-log.json or status-log.ndjson.
 const stats = ['pts','reb','ast','pm','stl','blk','tov','fp'];
-const groups = ['G','F','C','TEAM'];
 const near = (x, y, tolerance = 1e-9) => assert.ok(Math.abs(x - y) <= tolerance, x+' vs '+y);
-const addDays = (date, n) => new Date(Date.parse(date) + n * 864e5).toISOString().slice(0,10);
 const weeksOf = result => [...new Set(result.rows.map(r => r.week))];
 const card = (rows, options) => scorecard(walkForward(rows, options));
-
-function mulberry32(seed) {
-  return () => {
-    seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-function shuffle(list, rand) {
-  const copy = list.slice();
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-// A seeded 30-team league with seven games a day from the Oct 20 opener. Each team
-// has fixed offense and defense effects per group and stat, scaled by effects[g] =
-// [offense, defense]: G has offense effects only, F defense effects only and C both.
-// TEAM = G + F + C, so it has both. FP uses the Sleeper weights, as groupRows does.
-const keys = ['pts','reb','ast','pm','stl','blk','tov'];
-const weight = {pts:.5, reb:1, ast:1, pm:.5, stl:2, blk:2, tov:-1};
-const average = {G:{pts:52,reb:12,ast:15,pm:8,stl:4,blk:1,tov:7}, F:{pts:42,reb:18,ast:8,pm:5,stl:3,blk:2,tov:5},
-  C:{pts:18,reb:14,ast:3,pm:1,stl:1,blk:2,tov:2}};
-const spread = {pts:6, reb:3, ast:3, pm:2, stl:1.5, blk:1.5, tov:1.5};
-const teams = Array.from({length:30}, (_, i) => 'T'+String(i).padStart(2,'0'));
-function league({seed = 1, days = 70, perDay = 7, effects = {G:[1,0], F:[0,1], C:[1,1]}} = {}) {
-  const rand = mulberry32(seed);
-  const effect = size => (2 * rand() - 1) * size;
-  // Sum of four uniforms: roughly normal, using exact arithmetic only.
-  const noise = size => (rand() + rand() + rand() + rand() - 2) * size;
-  const fx = {};
-  for (const g of ['G','F','C']) {
-    const [a, b] = effects[g];
-    fx[g] = Object.fromEntries(teams.map(t => [t, {
-      off:Object.fromEntries(keys.map(k => [k, effect(a * spread[k])])),
-      def:Object.fromEntries(keys.map(k => [k, effect(b * spread[k])]))}]));
-  }
-  const rows = [];
-  for (let d = 0; d < days; d++) {
-    const date = addDays('2026-10-20', d), order = shuffle(teams, rand);
-    for (let n = 0; n < perDay; n++) {
-      const away = order[2*n], home = order[2*n+1], id = String(401900000 + d * 20 + n);
-      for (const [off, def, side] of [[away, home, 0], [home, away, 1]]) {
-        const lines = {};
-        for (const g of ['G','F','C']) lines[g] = Object.fromEntries(keys.map(k =>
-          [k, Math.max(0, Math.round(average[g][k] + fx[g][off].off[k] + fx[g][def].def[k] + noise(spread[k])))]));
-        lines.TEAM = Object.fromEntries(keys.map(k => [k, lines.G[k] + lines.F[k] + lines.C[k]]));
-        for (const g of groups) rows.push({id, date, off, def, home:side, g, min:{G:96,F:96,C:48,TEAM:240}[g],
-          ...lines[g], fp:keys.reduce((sum, k) => sum + weight[k] * lines[g][k], 0)});
-      }
-    }
-  }
-  return rows;
-}
 
 // Thirty teams in fixed warm-up pairs (T00-T01, T02-T03, ...), eight games each from
 // Friday Nov 6. allow[i] = [FP the first team allows, FP the second allows]; its

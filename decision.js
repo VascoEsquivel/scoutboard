@@ -17,7 +17,10 @@ function decisionNote(r, g, format) {
     const value = +x.toFixed(digits);
     return (value > 0 ? '+' : value < 0 ? '−' : '') + Math.abs(value);
   };
-  const baseline = `${position} average ${a.v.toFixed(1)} ${label} against ${g.opp} (${signed(a.lift, 1)}% vs. league average).`;
+  // With the model on, every comparison uses gaps adjusted for opponents.
+  const model = a.adj && E.model, what = a.k === 'fp' ? format.weights : a.k;
+  const baseline = model ? `${position} rate ${a.adj.text} in ${label} against ${g.opp} after adjusting for opponents (${a.adj.likely}).`
+    : `${position} average ${a.v.toFixed(1)} ${label} against ${g.opp} (${signed(a.lift, 1)}% vs. league average).`;
 
   // Attribute the FP gap using signed league weights, including the penalty
   // for turnovers. The normal game metrics omit turnovers, so use Scout's split.
@@ -35,6 +38,9 @@ function decisionNote(r, g, format) {
     }
     return result.sort((x, y) => y.fp - x.fp);
   }
+  // Shares of an adjusted fantasy rating, or of the gap between two of them.
+  const shares = (first, second) => a.k === 'fp' ? model.parts(a.p, what, first.opp, second?.opp) : [];
+  const share = ({k, points}) => `${m[k][2]} ${points > 0 ? 'add' : 'cost'} ${model.signed(Math.abs(points)).slice(1)}%`;
   function explain({k, fp}) {
     const more = k === 'tov' ? fp < 0 : fp > 0;
     return `${more ? 'more' : 'fewer'} ${m[k][2]} ${fp > 0 ? 'add' : 'cost'} ${+Math.abs(fp).toFixed(2)} FP`;
@@ -58,6 +64,18 @@ function decisionNote(r, g, format) {
 
     const rated = others.filter(x => x.metric?.k === a.k && Number.isFinite(x.metric.v));
     if (!rated.length) return note('Only rated game shown this week', range, baseline);
+    if (model) {
+      const rival = rated.reduce((best, x) => E.worth(x.metric) > E.worth(best.metric) ? x : best);
+      // Of equal ratings, weeklyPicks keeps the earlier game.
+      const [first, second] = (E.worth(rival.metric) - E.worth(a) || +(rival.date < g.date)) > 0 ? [rival, g] : [g, rival];
+      const fixture = x => `${weekday(x)} ${x.home ? 'vs' : '@'} ${x.opp}`, size = x => `${x.metric.adj.text} against ${x.opp}`;
+      const call = model.call(a.p, what, first.opp, second.opp), top = shares(first, second)[0];
+      // A stat explains a pick with the larger gap. Any other pick leads by its label.
+      const why = first.metric.adj.lift < second.metric.adj.lift ? ` Picks go by label before size: ${first.metric.tier} against ${first.opp}, ${second.metric.tier} against ${second.opp}.`
+        : top?.points > 0 ? ` ${share(top).replace(/^./, c => c.toUpperCase())}.` : '';
+      return note(`${call ? call.text : 'Watch'} · ${fixture(first)}`, `${rated.length + 1} ${rated.length === others.length ? 'shown' : 'rated'} · ${range}`,
+        `${position} rate ${size(first)} (${first.metric.adj.likely}) and ${size(second)} on ${weekday(second)}.${why}${call?.note ? ' ' + call.note : ''}`);
+    }
     // Same tie-break as weeklyPicks: retain the earliest of equal options.
     const rival = rated.reduce((best, x) => x.metric.score > best.metric.score ? x : best);
     const [first, second] = rival.metric.score > a.score ? [rival, g] : [g, rival];
@@ -68,9 +86,9 @@ function decisionNote(r, g, format) {
       return note(`Tied for ${label}`, scope,
         `${fixture(g)} and ${fixture(rival)} have the same average for opposing ${position.toLowerCase()} (${a.v.toFixed(1)} ${label}).`);
     }
-    if (gap <= positionPrecision(a.k, format.weights) + 1e-8) {
+    if (gap <= closeGap(a.k, format.weights) + 1e-8) {
       return note(`${label} too close to call`, scope,
-        `${fixture(g)} and ${fixture(rival)} differ by ${gap < .005 ? 'less than 0.01' : gap.toFixed(2)} ${label} for ${position.toLowerCase()}. Rounding alone could explain this gap. Check minutes and availability.`);
+        `${fixture(g)} and ${fixture(rival)} differ by ${gap < .005 ? 'less than 0.01' : gap.toFixed(2)} ${label} for ${position.toLowerCase()}. Check minutes and availability.`);
     }
     const gain = a.k === 'fp' ? contributions(first, second)[0] : null;
     const driver = gain?.fp > 0 ? ` ${explain(gain).replace(/^./, c => c.toUpperCase())}.` : '';
@@ -78,8 +96,13 @@ function decisionNote(r, g, format) {
       `${position} average ${+gap.toFixed(2)} more ${unit} against ${first.opp} than against ${second.opp} (${weekday(second)}).${driver}`);
   }
 
+  if (model) {
+    const parts = shares(g), high = parts[0], low = parts.at(-1);
+    const changes = [high?.points > 0 && high, low?.points < 0 && low].filter(Boolean).map(share).join(' while ');
+    return note(`${one[a.p]} ${label} · ${a.adj.text}`, 'adjusted for opponents', baseline + (changes ? ` ${changes.replace(/^./, c => c.toUpperCase())}.` : ''));
+  }
   const scope = 'vs. league average';
-  const title = `${a.p} ${label} · ${signed(a.lift, 1)}%`;
+  const title = `${one[a.p]} ${label} · ${signed(a.lift, 1)}%`;
   if (a.k === 'fp') {
     const parts = contributions(g);
     const high = parts[0], low = parts.at(-1);

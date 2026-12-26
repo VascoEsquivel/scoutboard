@@ -30,7 +30,15 @@
 .role-delta.less :is(strong,.delta-track){color:var(--mint)}
 .delta-rank{font-size:.79rem;color:#c2cdde}
 .pos-compare .micro{margin:10px 5px 0;font-size:.795rem}
-.fivetable .pcell small:has(.pos-gap){white-space:nowrap}
+.threetable .pcell small:has(.pos-gap){white-space:nowrap}
+/* The gap after adjusting for opponents, beside a raw allowance. */
+.rec .adj{font-weight:640;white-space:nowrap}
+.adj.warm{color:var(--hot)}
+.adj.cool{color:var(--mint)}
+.adjusted{display:flex;align-items:center;gap:13px;margin:14px 0 9px;padding:11px 14px;border:1px solid var(--edge);border-radius:11px;background:var(--raised)}
+.adjusted strong{font:730 1.45rem/1 var(--display);letter-spacing:-.035em}
+.adjusted span{font-size:.82rem;line-height:1.4;color:var(--mid)}
+.adjusted b{display:block;color:var(--ink);font-weight:640}
 @media(max-width:995px) and (min-width:851px), (max-width:630px){
  .tabs.role-tabs .wideLabel{display:none}
  .tabs.role-tabs .compactLabel{display:inline}

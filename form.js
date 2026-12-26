@@ -75,7 +75,8 @@ function createFormView(host, data, images) {
   const timeET = time => (+time.slice(0,2)%12||12)+(time.endsWith('00')?'':time.slice(2))+(+time.slice(0,2)<12?' AM':' PM')+' ET';
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
   const opened = key => host.querySelector?.(`[data-fm-card="${key}"]`)?.open;
-  // The build's report card (DATA.scorecard). Anything unexpected hides it.
+  // The build's report card (DATA.scorecard). Anything unexpected hides it. Version 2
+  // adds the opponent-adjusted ratings and the checks their labels have to pass.
   const groups=['G','F','C','TEAM'], who={G:'Guards',F:'Forwards',C:'Centers',TEAM:'Team totals'};
   const scored=['fp','pts','reb','ast','pm','stl','blk','tov'];
   const statName=k=>({fp:'Fantasy points',tov:'Turnovers'})[k]||names[k], short=k=>({fp:'FP',tov:'TO'})[k]||labels[k];
@@ -84,11 +85,20 @@ function createFormView(host, data, images) {
     const day=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&new Date(d+'T12:00Z').toISOString().startsWith(d);
     // Shares and misses matter only when n > 0.
     const rate=r=>Array.isArray(r)&&r.length===3&&count(r[0])&&(!r[0]||unit(r[1])&&unit(r[2],.5));
-    const miss=r=>count(r?.n)&&(!r.n||s.stats.every(k=>Array.isArray(r[k])&&r[k].length===4&&r[k].every(x=>unit(x,Infinity))));
+    const base=['lg','off','def','both',...(s?.v===2?['adj']:[])];
+    const miss=r=>count(r?.n)&&(!r.n||s.stats.every(k=>Array.isArray(r[k])&&r[k].length===base.length&&r[k].every(x=>unit(x,Infinity))));
+    const all=(a,n,ok)=>Array.isArray(a)&&a.length===n&&a.every(ok), flag=x=>typeof x==='boolean', kinds=['stats','fp'];
+    const record=r=>all(r,5,()=>true)&&count(r[0])&&(!r[0]||unit(r[1])&&unit(r[2])&&Number.isFinite(r[3])&&unit(r[4]));
+    const claims=c=>kinds.every(k=>all(c[k],4,flag)&&flag(c.targets[k]))&&flag(c.picks);
+    const checked=({marks:m,cells,ratio,beaten,picks,targets,rule,pass,on})=>
+      ['cells','margin','shuffles','beaten','brier','calibration','pairs','gap','errors','results','share'].every(k=>unit(m[k],Infinity))&&
+      all(cells,2,count)&&cells[0]<=cells[1]&&all(ratio,4,x=>unit(x,Infinity))&&all(beaten,4,x=>count(x)&&x<=m.shuffles)&&
+      all(picks,5,()=>true)&&count(picks[0])&&(!picks[0]||picks.slice(1).every(x=>unit(x)))&&
+      kinds.every(k=>['raw','strict'].includes(rule[k])&&record(targets[k].raw)&&record(targets[k].strict))&&claims(pass)&&claims(on);
     // Optional [logged, all] games to history's cutoff, which can be after s.to. Tested games are logged.
     const cov=c=>c==null||Array.isArray(c)&&c.length===2&&c.every(count)&&s.games<=c[0]&&c[0]<=c[1];
-    return s?.v===1&&day(s.from)&&day(s.to)&&s.from<s.to&&count(s.weeks)&&s.weeks>1&&count(s.games)&&s.games>0&&cov(s.cov)&&
-      JSON.stringify(s.base)==='["lg","off","def","both"]'&&Array.isArray(s.stats)&&s.stats.includes('fp')&&
+    return [1,2].includes(s?.v)&&day(s.from)&&day(s.to)&&s.from<s.to&&count(s.weeks)&&s.weeks>1&&count(s.games)&&s.games>0&&cov(s.cov)&&
+      JSON.stringify(s.base)===JSON.stringify(base)&&(s.v===1||checked(s.checks)&&groups.every(g=>rate(s.adjPick?.[g])))&&Array.isArray(s.stats)&&s.stats.includes('fp')&&
       new Set(s.stats).size===s.stats.length&&s.stats.every(k=>scored.includes(k))&&s.mae?.TEAM?.n>0&&
       groups.every(g=>miss(s.mae[g])&&rate(s.pick?.[g])&&rate(s.target?.[g]?.t)&&rate(s.target?.[g]?.o))?s:null;
   }catch{return null}})(data.scorecard);
@@ -175,34 +185,61 @@ function createFormView(host, data, images) {
         <p>Consecutive dates in the regular-season log approximate rest. They miss travel and games outside the log. This test has no pace, injury or rotation data. The two sides of a game share conditions, so small differences may be noise.</p>
       </details></details>`;
   }
+  // What each label has to pass, on two Mondays in a row, before the page uses it.
+  function checks() {
+    const {marks,cells,ratio,beaten,picks,targets,rule,pass,on}=card.checks, count=n=>n.toLocaleString('en-US'), players=groups.slice(0,3);
+    const names=g=>g==='TEAM'?'team totals':who[g].toLowerCase(), list=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0]??'';
+    const state=(isOn,passed)=>isOn?['on','In use']:['off',passed?'Passed once':'Under review'];
+    // Sizes are judged group by group. The page uses these three, not team totals.
+    const size=kind=>{
+      const say=(words,once)=>{const who=players.filter((g,i)=>!on[kind][i]&&pass[kind][i]===once);return who.length?words+(who.length<3?' for '+list(who.map(names)):''):''};
+      const off=[say('Under review',false),say('Passed once',true)].filter(Boolean);
+      return off.length?['off',off.join('. ')]:['on','In use'];
+    };
+    const near=x=>{const p=(100*Math.abs(1-x)).toFixed(2);return p==='0.00'?'even':p+'% '+(x<1?'closer':'farther')};
+    const whole=x=>Math.round(100*x)+'%', points=x=>+(100*x).toFixed(1), some=(n,word)=>count(n)+' '+word+(n===1?'':'s');
+    const targeted=(kind,what)=>{
+      const other=rule[kind]==='raw'?'strict':'raw', name={raw:'top five allowed and at least 5% over average, with an adjusted gap in the same direction',strict:'an adjusted gap of at least 5% that is 90% likely real'};
+      const [n,hit,usual,errors,share]=targets[kind][rule[kind]], [m,near,rest]=targets[kind][other];
+      return [`Targets for ${what}`,state(on.targets[kind],pass.targets[kind]),`The rule is ${name[rule[kind]]}. ${n?`${whole(hit)} of ${some(n,'Target')} (needs ${marks.results}) beat the offense’s own average, against ${whole(usual)} of other games. The gap is ${points(hit-usual).toFixed(1)} points (needs ${points(marks.gap)}), or ${errors} standard errors (needs ${marks.errors}).${rule[kind]==='strict'?` Targets are ${points(share)}% of games (needs ${whole(marks.share)} or less).`:''}`:`No Targets yet (needs ${marks.results}).`} Not in use: ${name[other]}, ${m?`${whole(near)} of ${count(m)} against ${whole(rest)}`:'none yet'}.`];
+    };
+    const rows=[
+      ['Adjusted gaps',size('stats'),`Closer than the raw allowance in ${cells[0]} of ${cells[1]} comparisons (needs ${whole(marks.cells)}). Better than ${list([...new Set(beaten.slice(0,3))].sort((a,b)=>a-b).map(String))} of ${marks.shuffles} seasons with the defenses shuffled (needs ${marks.beaten} for each group).`],
+      ['Adjusted gaps for fantasy points',size('fp'),`Average miss against the better of the offense’s average and the defense’s: ${list(players.map((g,i)=>names(g)+' '+near(ratio[i])))} (needs at most ${(100*(marks.margin-1)).toFixed(2)}% farther, and the check above).`],
+      ['Weekly pick chances',state(on.picks,pass.picks),picks[0]?`Said ${(100*picks[3]).toFixed(1)}% on average and got ${(100*picks[4]).toFixed(1)}% of ${some(picks[0],'pair')} right (needs ${count(marks.pairs)}). The chances were ${points(picks[2]).toFixed(1)} points off (needs ${points(marks.calibration)} or less). Brier score ${picks[1].toFixed(4)}, where a coin flip scores 0.25 (needs ${marks.brier.toFixed(4)} or less).`:'No pairs yet.'],
+      targeted('stats','single stats'),targeted('fp','fantasy points')];
+    return `<section class="fm-checks"><h3>What each label has to pass <small>On two Mondays in a row</small></h3><dl>${rows.map(([title,[tone,text],detail])=>
+      `<div><dt>${title} <span class="fm-${tone}">${text}</span></dt><dd>${detail}</dd></div>`).join('')}</dl><p>Watch, Tough and the team-total labels have no test of their own yet.</p></section>`;
+  }
   function ratings() {
     // Replay dates up to card.to would show later games.
     if (!(card&&activeDate>card.to)) return '';
-    const {mae,pick,target,cov}=card, said=[[],[],[]], parts=[], count=n=>n.toLocaleString('en-US');
+    const {mae,pick,target,cov,adjPick}=card, last=card.base.length-1, said=[[],[],[]], parts=[], count=n=>n.toLocaleString('en-US');
     const list=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a.at(-1):a[0], by=a=>' by '+list(a.map(([g,p])=>p+'% for '+g));
     const share=([n,x,se],unit)=>(n?Math.round(100*x)+'% ± '+Math.round(100*se):'—')+`<small>${count(n)} ${unit}</small>`;
     const table=(title,note,cols,cells)=>`<table><caption>${title} <small>${note}</small></caption><thead><tr>${['Players',...cols].map(c=>
       `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${groups.map(g=>`<tr><th scope="row">${who[g]}</th>${cells(g)}</tr>`).join('')}</tbody></table>`;
     const misses=table('Average miss per team game',`${statName(stat)} · ${count(mae.TEAM.n)} team games · Lower is better · ✓ smallest`,
-      ['League average','Offense only','Defense allowance','Offense + defense'],g=>{
-      if (!mae[g].n) return '<td>—</td>'.repeat(4);
+      ['League average','Offense only','Defense allowance','Offense + defense',...(adjPick?['Adjusted']:[])],g=>{
+      if (!mae[g].n) return '<td>—</td>'.repeat(last+1);
       // Best at the precision shown: equal-looking values share the mark.
-      const v=mae[g][stat], shown=v.map(x=>x.toFixed(2)), low=Math.min(...shown), p=v[1]>0?Math.round(100*(v[1]-v[3])/v[1]):0;
+      const v=mae[g][stat], shown=v.map(x=>x.toFixed(2)), low=Math.min(...shown), p=v[1]>0?Math.round(100*(v[1]-v[last])/v[1]):0;
       said[p>1?0:p<-1?2:1].push([who[g].toLowerCase(),Math.abs(p)]);
       return shown.map(x=>+x===low?`<td class="fm-best"><b>${x}</b> <span aria-hidden="true">✓</span><span class="sr">, smallest</span></td>`:`<td>${x}</td>`).join('');
     });
-    if (said[0].length) parts.push('cuts the average miss'+by(said[0]));
-    if (said[1].length) parts.push('barely changes '+(parts.length?'it':'the average miss')+' for '+list(said[1].map(x=>x[0])));
-    if (said[2].length) parts.push('raises '+(parts.length?'it':'the average miss')+by(said[2]));
+    const s=adjPick?'':'s';
+    if (said[0].length) parts.push(`cut${s} the average miss`+by(said[0]));
+    if (said[1].length) parts.push(`barely change${s} `+(parts.length?'it':'the average miss')+' for '+list(said[1].map(x=>x[0])));
+    if (said[2].length) parts.push(`raise${s} `+(parts.length?'it':'the average miss')+by(said[2]));
     return `<details class="fm-model" data-fm-card="ratings"${opened('ratings')?' open':''}>
       <summary>How good are the matchup ratings?<span>${esc(dayText(card.from)+' – '+dayText(card.to))} · ${card.weeks} weeks · ${count(card.games)} games</span></summary>
       <div class="fm-study fm-card"><section><div class="choices fm-stats" role="group" aria-label="Stat for the average miss">${scored.filter(k=>card.stats.includes(k)).map(k=>
         `<button type="button" data-fm-stat="${k}" aria-pressed="${k===stat}" title="${statName(k)}" aria-label="${short(k)}, ${statName(k)}">${short(k)}</button>`).join('')}</div>${misses}
-        <p>For ${statName(stat).toLowerCase()}, adding the defense to the offense’s average ${parts.length>2?parts.slice(0,2).join(', ')+', and '+parts[2]:parts.join(' but ')}.</p></section>
-      <section>${table('Picks and Targets','Fantasy points · Picks: 50% = coin flip · Targets: compare with other games',['Better game picked','Target games','Other games'],g=>
-        `<td>${share(pick[g],'pairs')}</td><td>${share(target[g].t,'games')}</td><td>${share(target[g].o,'games')}</td>`)}
-        <p>Better game picked: for teams with two or more games in a week, how often the game against the defense that allows more fantasy points produced more. Target and other games: how often the group beat its own earlier average. Targets use the Form rule. ± is one standard error.</p></section></div>
-      <p>Each Monday, using only earlier games, we predict each team’s guard, forward, center and team totals for the week four ways: the league average, the offense’s own average, what the defense allows, and the offense’s average shifted by how far the defense is from average. Positions follow ESPN box scores.${cov?` Verified player lines cover ${cov[0]<cov[1]?count(cov[0])+' of':'all'} ${count(cov[1])} games played through ${esc(dayText(data.history.through))}.`:''}</p></details>`;
+        <p>For ${statName(stat).toLowerCase()}, ${adjPick?'compared with the offense’s own average, the adjusted ratings':'adding the defense to the offense’s average'} ${parts.length>2?parts.slice(0,2).join(', ')+', and '+parts[2]:parts.join(' but ')}.</p></section>
+      <section>${table('Picks and Targets','Fantasy points · Picks: 50% = coin flip · Targets: compare with other games',[...(adjPick?['Raw pick','Adjusted pick']:['Better game picked']),'Target games','Other games'],g=>
+        `<td>${share(pick[g],'pairs')}</td>${adjPick?`<td>${share(adjPick[g],'pairs')}</td>`:''}<td>${share(target[g].t,'games')}</td><td>${share(target[g].o,'games')}</td>`)}
+        <p>${adjPick?'Picks: for teams with two or more games in a week, how often the game against the defense rated easier produced more fantasy points. Raw goes by what the defense allows on average, and Adjusted by the new rating.':'Better game picked: for teams with two or more games in a week, how often the game against the defense that allows more fantasy points produced more.'} Target and other games: how often the group beat its own earlier average. Targets use the Form rule. ± is one standard error.</p></section>${adjPick?checks():''}</div>
+      <p>Each Monday, using only earlier games, we predict each team’s guard, forward, center and team totals for the week ${adjPick?'five':'four'} ways: the league average, the offense’s own average, what the defense allows, ${adjPick?'':'and '}the offense’s average shifted by how far the defense is from average${adjPick?', and the adjusted ratings. Those weigh every offense, every defense and home court together, then shrink weak effects toward zero':''}. Positions follow ESPN box scores.${cov?` Verified player lines cover ${cov[0]<cov[1]?count(cov[0])+' of':'all'} ${count(cov[1])} games played through ${esc(dayText(data.history.through))}.`:''}</p></details>`;
   }
   function render(date) {
     if (!data.history) {host.innerHTML='<p>Team game logs are unavailable in this edition.</p>';return}

@@ -40,7 +40,7 @@
  #empty {margin-top:18px}
  #callout {color:var(--mid)}
 
- /* Position, team, allowance and difference keep a common baseline across all five cards. */
+ /* Position, team, allowance and difference keep a common baseline across the cards. */
  .lead-bar h2 {font-size:1.19rem;font-weight:720}
  .lead-bar h2 span {color:#c4cbd7}
  .lead-toggle button {height:30px;font-size:.84rem}
@@ -300,8 +300,6 @@
  #fantasy .fy-days:has(>:nth-child(5)) :is(.fy-game,.fy-off) {min-height:78px}
 }
 @media screen and (max-width:420px) {
- .lead-note span {max-width:5em;word-spacing:3em}
- .lead-note span::first-line {color:#d1d8e3;font-weight:620}
  .lead-side b {font-size:.79rem}
  .lead-note strong {font-size:.795rem}
  #attackfield i:first-child {display:none}

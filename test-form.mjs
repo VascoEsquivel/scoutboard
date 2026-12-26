@@ -327,3 +327,89 @@ test('groups without test games show dashes and stay out of the sentence; equal-
   assert.equal(rowsOf(tables(b)[1])[2].cells[0].html,'—<small>0 pairs</small>');
   assert.doesNotMatch(b,/undefined|NaN|Infinity|null/);
 });
+
+// The same card with the opponent-adjusted ratings, shaped like withRatings() in ratings.mjs.
+const adjusted=(()=>{
+  // Team totals miss both checks here. The page has no label for them, so no line may say so.
+  const card=structuredClone(scorecard), sizes=[true,true,true,false];
+  const fp={G:9.62,F:9.41,C:6.75,TEAM:11.95};
+  for(const [g,row] of Object.entries(card.mae))for(const k of card.stats)row[k].push(k==='fp'?fp[g]:+(row[k][1]*.97).toFixed(3));
+  return {...card,v:2,base:[...card.base,'adj'],
+    adjPick:{G:[498,.474,.022],F:[497,.51,.022],C:[495,.585,.022],TEAM:[498,.561,.022]},
+    checks:{marks:{cells:.8,margin:1.005,shuffles:19,beaten:18,brier:.25,calibration:.05,pairs:600,gap:.05,errors:2,results:50,share:.15},
+      cells:[27,28],ratio:[.9957,1.0042,1,1.0092],beaten:[19,18,19,17],picks:[2021,.2504,.013,.524,.512],
+      targets:{stats:{raw:[1312,.496,.422,4.4,.161],strict:[119,.571,.451,2.2,.015]},fp:{raw:[201,.572,.444,3.3,.148],strict:[0,null,null,null,null]}},
+      rule:{stats:'raw',fp:'raw'},pass:{stats:sizes,fp:sizes,picks:false,targets:{stats:true,fp:true}},
+      on:{stats:sizes,fp:[true,false,true,false],picks:false,targets:{stats:true,fp:false}}}};
+})();
+const entries=b=>[...b.matchAll(/<dt>([^<]+) <span class="fm-(on|off)">([^<]+)<\/span><\/dt><dd>([\s\S]*?)<\/dd>/g)].map(m=>m.slice(1));
+
+test('with adjusted ratings the card adds a fifth forecast, their picks and what each label has to pass',()=>{
+  assert.ok(JSON.stringify(adjusted).length<=3072);
+  const b=block(draw(adjusted)), [miss,picks]=tables(b), rows=rowsOf(miss);
+  assert.deepEqual(columns(miss),['Players','League average','Offense only','Defense allowance','Offense + defense','Adjusted']);
+  assert.deepEqual(rows.map(r=>r.cells.at(-1).value),['9.62','9.41','6.75','11.95']);
+  assert.deepEqual(rows.map(r=>r.cells.findIndex(c=>c.best)),[4,2,4,4]);
+  assert.equal(sentence(b),'For fantasy points, compared with the offense’s own average, the adjusted ratings cut the average miss by 3% for guards, 4% for centers and 5% for team totals but barely change it for forwards.');
+  assert.deepEqual(columns(picks),['Players','Raw pick','Adjusted pick','Target games','Other games']);
+  assert.deepEqual(rowsOf(picks)[2].cells.map(c=>c.html),['54% ± 2<small>495 pairs</small>','59% ± 2<small>495 pairs</small>','—<small>0 games</small>','51% ± 2<small>454 games</small>']);
+  assert.match(b,/predict each team’s guard, forward, center and team totals for the week five ways: .+ and the adjusted ratings\. Those weigh every offense, every defense and home court together, then shrink weak effects toward zero\./);
+  assert.match(b,/<h3>What each label has to pass <small>On two Mondays in a row<\/small><\/h3>/);
+  assert.deepEqual(entries(b),[
+    ['Adjusted gaps','on','In use','Closer than the raw allowance in 27 of 28 comparisons (needs 80%). Better than 18 and 19 of 19 seasons with the defenses shuffled (needs 18 for each group).'],
+    ['Adjusted gaps for fantasy points','off','Passed once for forwards','Average miss against the better of the offense’s average and the defense’s: guards 0.43% closer, forwards 0.42% farther and centers even (needs at most 0.50% farther, and the check above).'],
+    ['Weekly pick chances','off','Under review','Said 52.4% on average and got 51.2% of 2,021 pairs right (needs 600). The chances were 1.3 points off (needs 5 or less). Brier score 0.2504, where a coin flip scores 0.25 (needs 0.2500 or less).'],
+    ['Targets for single stats','on','In use','The rule is top five allowed and at least 5% over average, with an adjusted gap in the same direction. 50% of 1,312 Targets (needs 50) beat the offense’s own average, against 42% of other games. The gap is 7.4 points (needs 5), or 4.4 standard errors (needs 2). Not in use: an adjusted gap of at least 5% that is 90% likely real, 57% of 119 against 45%.'],
+    ['Targets for fantasy points','off','Passed once','The rule is top five allowed and at least 5% over average, with an adjusted gap in the same direction. 57% of 201 Targets (needs 50) beat the offense’s own average, against 44% of other games. The gap is 12.8 points (needs 5), or 3.3 standard errors (needs 2). Not in use: an adjusted gap of at least 5% that is 90% likely real, none yet.']]);
+  assert.match(b,/<\/dl><p>Watch, Tough and the team-total labels have no test of their own yet\.<\/p>/);
+  assert.doesNotMatch(b,/undefined|NaN|Infinity|null|\uFFFD/);
+  // Dates inside the tested weeks still hide it, and the rest of Form never changes.
+  assert.equal(draw(adjusted,'2026-12-20'),draw(undefined,'2026-12-20'));
+  assert.equal(draw(adjusted).replace(b,''),draw(undefined));
+});
+
+test('each check says whether its label is in use, passed once or is under review',()=>{
+  const states=change=>{const card=structuredClone(adjusted);change(card.checks);return entries(block(draw(card))).map(([, ,state])=>state)};
+  const no=[false,false,false,false], yes=[true,true,true,true];
+  assert.deepEqual(states(c=>{c.on={stats:yes,fp:yes,picks:true,targets:{stats:true,fp:true}};c.pass=structuredClone(c.on)}),['In use','In use','In use','In use','In use']);
+  assert.deepEqual(states(c=>{c.on={stats:no,fp:no,picks:false,targets:{stats:false,fp:false}}}),['Passed once','Passed once','Under review','Passed once','Passed once']);
+  // A group that missed the last check is not one that passed once.
+  assert.equal(states(c=>{c.pass.fp=[false,true,true,true];c.on.fp=[false,true,false,true]})[1],'Under review for guards. Passed once for centers');
+  assert.equal(states(c=>{c.on.fp=[false,true,false,true]})[1],'Passed once for guards and centers');
+  assert.deepEqual(states(c=>{c.pass={stats:no,fp:no,picks:false,targets:{stats:false,fp:false}};c.on=structuredClone(c.pass)}),Array(5).fill('Under review'));
+  // The page has no team-total label, so that group alone never holds one back.
+  assert.equal(states(c=>{c.on.stats=[true,true,true,false]})[0],'In use');
+  assert.equal(states(c=>{c.pass.stats=c.on.stats=[false,true,false,true]})[0],'Under review for guards and centers');
+  const strict=structuredClone(adjusted);
+  strict.checks.rule={stats:'strict',fp:'strict'};strict.checks.picks=[0,null,null,null,null];
+  const [, ,pick,stats,fp]=entries(block(draw(strict)));
+  assert.equal(pick[3],'No pairs yet.');
+  // Strict Targets also have to stay rare.
+  assert.match(stats[3],/^The rule is an adjusted gap of at least 5% that is 90% likely real\. 57% of 119 Targets .+ or 2\.2 standard errors \(needs 2\)\. Targets are 1\.5% of games \(needs 15% or less\)\. Not in use: top five allowed and at least 5% over average, with an adjusted gap in the same direction, 50% of 1,312 against 42%\.$/);
+  assert.match(fp[3],/real\. No Targets yet \(needs 50\)\. Not in use/);
+  strict.checks.picks=[1,.2,.4,.6,1];strict.checks.targets.fp.strict=[1,1,.45,1.1,.001];
+  const one=entries(block(draw(strict)));
+  assert.match(one[2][3],/of 1 pair right/);
+  assert.match(one[4][3],/100% of 1 Target \(needs 50\)/);
+});
+
+test('a malformed adjusted card is hidden, and it never reaches the page',()=>{
+  const plain=draw(undefined), hostile='<img src=x onerror=alert(1)>';
+  const edits=[c=>{c.v=1},c=>{c.v=3},c=>{c.base.pop()},c=>{c.base[4]='new'},c=>{c.mae.G.fp.pop()},c=>{c.mae.TEAM.tov[4]=null},c=>{c.mae.F.pts[4]=hostile},
+    c=>{delete c.adjPick},c=>{delete c.adjPick.TEAM},c=>{c.adjPick.G[1]=1.2},c=>{c.adjPick.C=[495,hostile,.02]},
+    c=>{delete c.checks},c=>{c.checks=null},c=>{delete c.checks.marks},c=>{c.checks.marks.gap=hostile},c=>{delete c.checks.marks.shuffles},c=>{delete c.checks.marks.share},c=>{c.checks.marks.calibration=hostile},
+    c=>{c.checks.cells=[29,28]},c=>{c.checks.cells=[28]},c=>{c.checks.ratio.pop()},c=>{c.checks.ratio[1]=null},c=>{c.checks.ratio[0]=-1},
+    c=>{c.checks.beaten[2]=20},c=>{c.checks.beaten[0]=1.5},c=>{c.checks.picks=[2021,.25]},c=>{c.checks.picks[4]=hostile},c=>{c.checks.picks[0]='2021'},
+    c=>{delete c.checks.targets.fp},c=>{c.checks.targets.stats.raw=[1312,null,null,null,null]},c=>{c.checks.targets.stats.strict[1]=59},
+    c=>{c.checks.targets.stats.raw.pop()},c=>{c.checks.targets.fp.raw[3]=hostile},c=>{c.checks.targets.fp.raw[4]=1.2},c=>{c.checks.targets.fp.raw[4]=hostile},
+    c=>{c.checks.rule.fp='loose'},c=>{delete c.checks.rule},c=>{c.checks.pass.stats.pop()},c=>{c.checks.on.fp[1]='false'},c=>{c.checks.on.picks=0},
+    c=>{delete c.checks.on.targets},c=>{c.checks.on.targets.fp=hostile}];
+  for(const edit of edits){
+    const card=structuredClone(adjusted);
+    edit(card);
+    assert.equal(draw(card),plain,edit.toString());
+  }
+  const extra=structuredClone(adjusted);
+  extra.checks.note=extra.checks.marks.note=hostile;
+  assert.equal(draw(extra),draw(adjusted));
+});

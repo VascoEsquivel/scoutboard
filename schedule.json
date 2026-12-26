@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "games": {
     "2026-12-14": [
       [
@@ -843,6 +843,6 @@
       ]
     ]
   },
-  "fetchedAt": "2026-12-24T06:59:45.791Z",
+  "fetchedAt": "2026-12-26T01:47:32.445Z",
   "source": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
 }

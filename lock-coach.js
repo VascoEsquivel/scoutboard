@@ -134,7 +134,7 @@ function createLockCoach(host, data) {
     const deadline = next && !warning ? 'Decide before '+fixture(next)+(next.tip ? ' at '+esc(next.tip)+' ET' : ' tip')+'.' : '';
     const title = sample ? 'Hypothetical week' : days[0].label+' – '+days[6].label+' ET';
     const context = sample ? 'Invented scores for one eligible starter. Try both goals.' :
-      'Use your player’s fantasy points (FP). Matchup averages cover an entire position.';
+      'Use your player’s fantasy points (FP). Matchup averages cover all opposing guards, forwards or centers.';
     host.innerHTML = `<div class="lc-head">
       <div><strong>${title}</strong><p>${context}</p></div>
       ${button('example',sample ? 'Back to my scenario' : 'Try the 35 FP example')}</div>

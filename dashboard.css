@@ -36,14 +36,14 @@ nav button{font-weight:600}
 .lead-link{margin-left:auto;gap:5px;color:var(--hot);font-size:.84rem;min-height:32px}
 .lead-link:hover{color:white}
 .lead-link svg{width:16px}
-.lead-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.lead-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .lead-item,.lead-na{position:relative;border:1px solid var(--edge);background:linear-gradient(110deg,color-mix(in srgb,var(--club,#364056) 9%,#14171d),#14171d 77%);border-radius:12px;padding:12px 15px 11px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;text-align:left}
 .lead-item:hover{border-color:#697181;box-shadow:0 3px 9px #0003}
 .lead-side{gap:9px}
 .lead-side .crest{width:32px;height:32px;flex-shrink:0}
 .lead-side span{gap:6px}
 .lead-side b{font-weight:700;font-size:.98rem;letter-spacing:-.02em}
-.lead-side em{color:#c4ccda;font:680 .72rem/1.5 var(--text);border:1px solid #ffffff22;border-radius:5px;min-width:27px;text-align:center;background:#ffffff09}
+.lead-side em{color:#c4ccda;font:680 .72rem/1.5 var(--text);border:1px solid #ffffff22;border-radius:5px;padding-inline:6px;background:#ffffff09}
 .lead-num{justify-content:end;gap:5px;align-items:baseline}
 .lead-num b{font-size:1.26rem;line-height:1.1;font-weight:680;letter-spacing:-.035em}
 .lead-num small{color:var(--quiet);font-size:.7rem;font-weight:590}
@@ -103,13 +103,13 @@ nav button{font-weight:600}
  .lead-bar h2{font-size:1.03rem}
  .lead-toggle button{font-size:.79rem}
  .lead-link{font-size:.78rem;gap:2px}
- .lead-list{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+ .lead-list{gap:5px}
  .lead-item{padding:9px 2px 8px;display:flex;flex-direction:column;gap:5px;align-items:center}
  .lead-side{flex-direction:column;gap:2px}
  .lead-side span{display:contents}
  .lead-side b{font-size:.78rem}
  .lead-side .crest{display:block;width:26px;height:26px}
- .lead-side em{order:-1;font-size:.69rem;padding:0;min-width:0;border:none;background:none;color:var(--mid)}
+ .lead-side em{order:-1;font-size:.69rem;padding:0;border:none;background:none;color:var(--mid)}
  .lead-num{display:flex;gap:3px}
  .lead-num b{font-size:1.13rem}
  .lead-note{flex-direction:column;gap:2px}

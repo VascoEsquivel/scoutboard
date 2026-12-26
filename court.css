@@ -87,11 +87,9 @@
 #courtView .ct-floor button[aria-pressed=true] span {color:inherit}
 #courtView .ct-floor button:hover {border-color:white;box-shadow:0 0 0 2px #ff975e,0 4px 16px #0006}
 #courtView .ct-floor button:focus-visible {outline-offset:5px}
-#courtView [data-court="role-PG"] {left:50%;top:79%}
-#courtView [data-court="role-SG"] {left:17%;top:59%}
-#courtView [data-court="role-SF"] {left:83%;top:59%}
-#courtView [data-court="role-PF"] {left:68%;top:28%}
 #courtView [data-court="role-C"] {left:32%;top:28%}
+#courtView [data-court="role-G"] {left:50%;top:79%}
+#courtView [data-court="role-F"] {left:76%;top:43%}
 #courtView .ct-key {
   justify-content:center;flex-wrap:wrap;gap:4px 16px;margin-top:13px;
   color:var(--mid);font-size:.81rem;
@@ -113,7 +111,7 @@
 #courtView .ct-distribution i {background:#9cabc1;box-shadow:inset 1px 0 var(--panel);flex-shrink:1}
 #courtView .ct-distribution i:nth-child(even) {background:#6f7d94}
 #courtView .ct-distribution i.ct-active {background:var(--orange)}
-#courtView .ct-shares {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#courtView .ct-shares {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #courtView .ct-shares button {
   display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 6px;
   color:var(--mid);font-size:clamp(.77rem,2.55cqw,.87rem);font-weight:590;

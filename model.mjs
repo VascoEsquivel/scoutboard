@@ -6,20 +6,20 @@ const groups = ['G','F','C','TEAM'];
 const bases = ['lg','off','def','both'];
 const fp = stats.indexOf('fp'), msPerDay = 86400000;
 
-function dayNumber(date) {
+export function dayNumber(date) {
   if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date)) return NaN;
   const time = Date.parse(date);
   return Number.isFinite(time) && new Date(time).toISOString().slice(0,10) === date ? time / msPerDay : NaN;
 }
-const isoDate = day => new Date(day * msPerDay).toISOString().slice(0,10);
+export const isoDate = day => new Date(day * msPerDay).toISOString().slice(0,10);
 // These are Eastern calendar labels. UTC day numbers avoid DST shifts.
-const mondayOf = day => day - (new Date(day * msPerDay).getUTCDay() + 6) % 7;
+export const mondayOf = day => day - (new Date(day * msPerDay).getUTCDay() + 6) % 7;
 // Code-unit order, independent of locale.
 const compare = (x, y) => x < y ? -1 : x > y ? 1 : 0;
 
 // Validate, then sort into one canonical order so that floating-point sums and
 // the output never depend on the order of the input rows.
-function readRows(rows) {
+export function readRows(rows) {
   if (!Array.isArray(rows)) throw new Error('Model rows must be an array');
   const keys = new Set(), games = new Map();
   const list = rows.map((row, i) => {
@@ -34,7 +34,7 @@ function readRows(rows) {
     const game = [row.date, ...[row.off, row.def].sort()].join('/');
     if ((games.get(id) ?? game) !== game) throw new Error('Inconsistent model rows for game '+id);
     games.set(id, game);
-    return {id, date:row.date, day, off:row.off, def:row.def, g:row.g, group, y};
+    return {id, date:row.date, day, off:row.off, def:row.def, home:row.home, g:row.g, group, y};
   });
   return list.sort((x, y) => x.day - y.day || compare(x.id, y.id) || compare(x.off, y.off) || x.group - y.group);
 }
@@ -116,9 +116,9 @@ export function walkForward(rows, {warmupEnd = '2026-11-16', through} = {}) {
   return {warmupEnd, through:through ?? null, rows:scored};
 }
 
-function round(x) {
+export function round(x, digits = 3) {
   if (!Number.isFinite(x)) throw new Error('Non-finite model score');
-  return Math.round(x * 1000) / 1000;
+  return Math.round(x * 10 ** digits) / 10 ** digits;
 }
 function share(hits, n) {
   if (!n) return [0, null, null];
@@ -136,6 +136,27 @@ function clustered(clusters) {
   const spread = clusters.reduce((sum, [pairs, right]) => sum + (right - rate * pairs) ** 2, 0);
   return [n, round(rate), round(Math.sqrt(spread) / n)];
 }
+// Within each week, order every pair of one offense's games by the defense
+// rating alone. Skip pairs tied in the prediction or in the outcome.
+export function pickAccuracy(list, rating) {
+  const slates = new Map(), clusters = [];
+  for (const r of list) {
+    const key = r.week+'/'+r.off;
+    if (!slates.has(key)) slates.set(key, []);
+    slates.get(key).push(r);
+  }
+  for (const slate of slates.values()) {
+    let pairs = 0, right = 0;
+    for (let i = 0; i < slate.length; i++) for (let j = i + 1; j < slate.length; j++) {
+      const [a, b] = [slate[i], slate[j]], [x, y] = [rating(a), rating(b)];
+      if (x === y || a.y.fp === b.y.fp) continue;
+      pairs++;
+      if ((x > y) === (a.y.fp > b.y.fp)) right++;
+    }
+    if (pairs) clusters.push([pairs, right]);
+  }
+  return clustered(clusters);
+}
 
 export function scorecard(results) {
   const rows = results?.rows;
@@ -148,25 +169,7 @@ export function scorecard(results) {
     mae[g] = {n};
     for (const k of stats) mae[g][k] = bases.map((_, b) =>
       n ? round(list.reduce((sum, r) => sum + Math.abs(r.y[k] - r.p[k][b]), 0) / n) : null);
-    // Within each week, order every pair of one offense's games by the defense
-    // rating alone. Skip pairs tied in the prediction or in the outcome.
-    const slates = new Map(), clusters = [];
-    for (const r of list) {
-      const key = r.week+'/'+r.off;
-      if (!slates.has(key)) slates.set(key, []);
-      slates.get(key).push(r);
-    }
-    for (const slate of slates.values()) {
-      let pairs = 0, right = 0;
-      for (let i = 0; i < slate.length; i++) for (let j = i + 1; j < slate.length; j++) {
-        const [a, b] = [slate[i], slate[j]];
-        if (a.p.fp[2] === b.p.fp[2] || a.y.fp === b.y.fp) continue;
-        pairs++;
-        if ((a.p.fp[2] > b.p.fp[2]) === (a.y.fp > b.y.fp)) right++;
-      }
-      if (pairs) clusters.push([pairs, right]);
-    }
-    pick[g] = clustered(clusters);
+    pick[g] = pickAccuracy(list, r => r.p.fp[2]);
     // A hit beats the offense's own earlier average in this group. Each team-game
     // counts once here, so the Target and other-game errors stay per game.
     const hits = set => share(set.filter(r => r.y.fp > r.p.fp[1]).length, set.length);

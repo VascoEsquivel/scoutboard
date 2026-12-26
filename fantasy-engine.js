@@ -1,12 +1,14 @@
-// A difference can inherit up to two half-units of source rounding for each term.
-function positionPrecision(key, weights) {
+// Two games this close are too close to call: 0.1 per game in one stat, or what 0.1 in
+// every stat is worth in fantasy points.
+function closeGap(key, weights) {
   return key==='fp' ? Object.values(weights||{}).reduce((sum,w)=>sum+Math.abs(w),0)*.1 : .1;
 }
-// Schedule-only planning. Every value belongs to the entire opposing position.
+// Schedule-only planning. Every value belongs to all opposing guards, forwards or centers.
 function createFantasyEngine(data, scout) {
   const categories = ['ast', 'stl', 'blk', 'reb', 'pm', 'pts'];
-  const roles = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const teams = new Set(Object.keys(data.teams));
+  const groups = ['G', 'F', 'C'];
+  const order = ['PG', 'SG', 'G', 'SF', 'PF', 'F', 'C'];
+  const teams = new Set(Object.keys(data.teams)), {group, model, worth} = scout;
   const calendar = new Map();
   const cache = new Map();
 
@@ -32,7 +34,7 @@ function createFantasyEngine(data, scout) {
   }
 
   function matchup(team, opponent, pos) {
-    const id = [team, opponent, pos].join('/');
+    const id = [team, opponent, group(pos)].join('/');
     if (!cache.has(id)) {
       // Position coverage is season-only. Preserve missing values for any
       // category whose league distribution cannot be verified.
@@ -49,16 +51,16 @@ function createFantasyEngine(data, scout) {
         weights.tov > 0 || categories.some(k => weights[k] < 0) ||
         !categories.some(k => weights[k] > 0)) return null;
 
-    // Build each position's full league table before looking at a slate. Rank
+    // Build each group's full league table before looking at a slate. Rank
     // signed totals, including the turnover penalty, never rounded UI values.
     const points = new Map(), active = keys.filter(k => weights[k] !== 0);
     const priority = {Target: 3, Watch: 2, Neutral: 1, Tough: 0};
-    for (const p of roles) {
+    for (const p of groups) {
       const values = new Map();
       for (const t of teams) {
-        const stats = data.dv?.[t]?.[p];
-        if (!active.every(k => Number.isFinite(stats?.[k]) && stats[k] >= 0)) break;
-        const total = active.reduce((sum, k) => sum + weights[k] * stats[k], 0);
+        const {n, [p]: stats} = data.dv?.[t] ?? {};
+        if (!(n > 0) || !active.every(k => Number.isFinite(stats?.[k]) && stats[k] >= 0)) break;
+        const total = active.reduce((sum, k) => sum + weights[k] * stats[k], 0) / n;
         if (!Number.isFinite(total)) break;
         // Discard only floating-point noise so equal decimal totals tie.
         values.set(t, +total.toFixed(10) || 0);
@@ -75,21 +77,23 @@ function createFantasyEngine(data, scout) {
         const lift = +(100 * delta / avg).toFixed(9);
         // Same season-only tiers as ScoutEngine. Team offense cannot upgrade
         // a combined position figure to a Target.
-        const tier = rank <= 5 && lift >= 5 ? 'Target'
+        const adj = model?.rate(t, p, weights, {rank, lift});
+        const tier = adj ? adj.tier : rank <= 5 && lift >= 5 ? 'Target'
           : rank <= 10 && lift >= 2 ? 'Watch'
           : rank >= 21 && lift <= -5 ? 'Tough' : 'Neutral';
-        const score = priority[tier] * 100 + (31 - rank) + Math.min(50, Math.max(-50, lift)) / 110;
+        const score = priority[tier] * 100 + (adj ? 15 + Math.min(15, Math.max(-15, adj.lift)) + adj.lift / 1000
+          : (31 - rank) + Math.min(50, Math.max(-50, lift)) / 110);
         table.set(t, {t, p, k: 'fp', w: 0, v, rank, tieCount, avg, delta, lift, tier, score,
           offKey: null, offWindow: null, offValue: null, offRank: null, offStrong: false,
-          sample: null, small: false});
+          sample: null, small: false, ...(adj ? {adj} : {})});
       }
       points.set(p, table);
     }
     const ratingFor = (team, opponent, pos) => {
-      const rating = points.get(pos)?.get(opponent);
+      const rating = points.get(group(pos))?.get(opponent);
       return rating ? {...rating, opp: team} : null;
     };
-    ratingFor.unrated = roles.filter(pos => !points.has(pos));
+    ratingFor.unrated = groups.filter(p => !points.has(p));
     return ratingFor;
   }
 
@@ -100,7 +104,7 @@ function createFantasyEngine(data, scout) {
       const weekday = new Date(game.date + 'T00:00:00Z').getUTCDay();
       const monday = shift(game.date, -((weekday + 6) % 7));
       const pick = picks.get(monday);
-      if (!pick || game.metric.score > pick.metric.score) picks.set(monday, game);
+      if (!pick || worth(game.metric) > worth(pick.metric)) picks.set(monday, game);
     }
     return [...picks.values()];
   }
@@ -108,7 +112,7 @@ function createFantasyEngine(data, scout) {
   function compare(a, b) {
     return b.score - a.score || a.tough - b.tough || a.unrated - b.unrated
       || (a.best?.date || '').localeCompare(b.best?.date || '')
-      || a.player.team.localeCompare(b.player.team) || roles.indexOf(a.player.pos) - roles.indexOf(b.player.pos);
+      || a.player.team.localeCompare(b.player.team) || order.indexOf(a.player.pos) - order.indexOf(b.player.pos);
   }
 
   function plan(roster = [], date = data.date, days = 1, key = 'ast', config = {}) {
@@ -147,10 +151,12 @@ function createFantasyEngine(data, scout) {
         const monday = g=>shift(g.date,-((new Date(g.date+'T00:00:00Z').getUTCDay()+6)%7));
         for (const lead of countedGames) {
           const next = games.filter(g=>g!==lead&&g.metric&&monday(g)===monday(lead))
-            .sort((a,b)=>b.metric.score-a.metric.score)[0];
-          if (next) {
+            .sort((a,b)=>worth(b.metric)-worth(a.metric))[0];
+          const call = next && lead.metric.adj && model.call(group(pos), key==='fp' ? config.weights : key, lead.opp, next.opp);
+          if (call) lead.call = {...call, next};
+          else if (next) {
             const gap = Math.abs(lead.metric.v-next.metric.v);
-            if (gap<=positionPrecision(key,config.weights)+1e-8) lead.closeCall=gap<1e-8?'Tied':'Close call';
+            if (gap<=closeGap(key,config.weights)+1e-8) lead.closeCall=gap<1e-8?'Tied':'Close call';
           }
         }
       }
@@ -173,21 +179,24 @@ function createFantasyEngine(data, scout) {
     }
 
     const rows = (Array.isArray(roster) ? roster : [])
-      .filter(p => teams.has(p?.team) && roles.includes(p.pos))
+      .filter(p => teams.has(p?.team) && group(p.pos))
       .map(evaluate).sort(compare);
     const streamers = [];
     if (!config?.rosterOnly) {
       // Other roles use the same dates, stat and weights. Only the manually
       // selected position affects the calendar, totals and roster ordering.
+      // Positions of one group share their numbers, so they make one role.
       for (const row of rows) {
-        const p = row.player;
-        if (!Array.isArray(p.positions) || p.positions.length < 2) continue;
-        row.rolePicks = p.positions.filter(pos => roles.includes(pos)).map(pos => ({
-          pos, best: pos === p.pos ? row.best : evaluate({...p, pos}).best
-        }));
+        const p = row.player, listed = Array.isArray(p.positions) ? p.positions.filter(group) : [];
+        const shared = [...new Set(listed.map(group))].map(g => listed.filter(pos => group(pos) === g));
+        if (shared.length < 2) continue;
+        row.rolePicks = shared.map(positions => {
+          const pos = positions.includes(p.pos) ? p.pos : positions[0];
+          return {pos, positions, best: pos === p.pos ? row.best : evaluate({...p, pos}).best};
+        });
       }
       for (const team of schedule.keys()) {
-        for (const pos of roles) {
+        for (const pos of groups) {
           const row = evaluate({team, pos, id: team + '-' + pos, name: ''});
           if (row.targets || row.watches) streamers.push(row);
         }
@@ -205,27 +214,30 @@ function createFantasyEngine(data, scout) {
     const week = weights => plan(roster, date, 7, 'fp', {weekly:true, fullWeek:true, rosterOnly:true, weights});
     const before = week(current.weights), after = week(draft.weights);
     // Reweighting can reorder players. Their roster objects stay the same.
-    const original = new Map(before.rows.map(row => [row.player, row.best]));
+    const original = new Map(before.rows.map(row => [row.player, row]));
     const changes = [], unrated = new Set();
     let checked = 0;
     for (const {player, best:next, games} of after.rows) {
       if (!games.length) continue;
-      const prior = original.get(player);
-      if (!prior || !next) { unrated.add(player.pos); continue; }
+      const row = original.get(player), prior = row.best;
+      if (!prior || !next) { unrated.add(group(player.pos)); continue; }
       checked++;
       if (prior.date === next.date) continue;
       // The shift in the margin, not the largest term of the new score,
       // explains a switch. A stiffer turnover penalty can favor fewer TOV.
-      const line = g => data.dv[g.opp][player.pos];
+      const allowed = (g, k) => scout.value(g.opp, k, 0, player.pos);
       const drivers = [];
       for (const k of [...categories, 'tov']) {
         const change = draft.weights[k] - current.weights[k];
         if (!change) continue;
-        const shift = change * (line(next)[k] - line(prior)[k]);
+        const shift = change * (next.metric.adj ? model.between(group(player.pos), k, next.opp, prior.opp) : allowed(next, k) - allowed(prior, k));
         if (shift > 0) drivers.push({k, shift});
       }
       drivers.sort((a,b) => b.shift - a.shift);
-      changes.push({player, prior, next, driver:drivers[0]});
+      // With the model on, picks go by label before size, so a changed label is the reason.
+      const labels = [prior, next].map(({date, opp}) => [opp, ...[row.games, games].map(list => list.find(g => g.date === date).metric.tier)]);
+      const [a, b] = labels, relabeled = next.metric.adj && !model.picks && (a[1] !== b[1] || a[2] !== b[2]);
+      changes.push({player, prior, next, driver:drivers[0], ...(relabeled ? {labels:labels.filter(([, from, to]) => from !== to)} : {})});
     }
     const {dates, weekStart, weekEnd, truncated} = after;
     return {dates, weekStart, weekEnd, truncated, checked, unrated:[...unrated], changes};

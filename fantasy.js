@@ -62,7 +62,7 @@ function fantasyManager(){
   const lift = a => `${a.lift>0?'+':''}${+a.lift.toFixed(1)}%`;
   const delta = a => `${a.delta>0?'+':''}${a.delta.toFixed(2)}`;
   const number = a => a.v.toFixed(1);
-  const tier = a => a ? `<span class="tier ${a.tier.toLowerCase()}">${a.tier}</span>` : '<span class="tier neutral">Unrated</span>';
+  const tier = a => a ? `<span class="tier ${a.tier.toLowerCase()}">${a.adj?.label??a.tier}</span>` : '<span class="tier neutral">Unrated</span>';
   const tag = (txt,code,n,active) => `<button type="button" data-f="${code}" data-v="${n}" aria-pressed="${active}">${txt}</button>`;
   const picker = (description,buttons) => `<div class="choices" role="group" aria-label="${description}">${buttons.join('')}</div>`;
   const actions = `<div class="fy-actions"><button class="plain" data-f="import"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="8" y="7" width="9" height="11" rx="2"/><path d="M5 14h-.5A2 2 0 0 1 2.5 12V5a2 2 0 0 1 2-2H6m6 0h1a2 2 0 0 1 2 2"/><rect x="6" y="1.5" width="6" height="3.5" rx="1"/></svg>Paste roster</button><button class="solid" data-f="add"><span>+</span> Add player</button></div>`;
@@ -88,29 +88,31 @@ function fantasyManager(){
   function priority(){
     const r=plan.rows[0],g=r?.best,a=g?.metric;
     if(!r)return '';
-    if(!a)return '<p class="fy-priority">No rated matchups for your roster in this window. Change the date or check the waiver targets below.</p>';
+    if(!a)return D.dv?'<p class="fy-priority">No rated matchups for your roster in this window. Change the date or check the waiver targets below.</p>':'';
     const p=r.player;
     const copy=a.tier==='Target'||a.tier==='Watch'?
-      `<b>${esc(p.name)}</b> has ${r.targets+r.watches} favorable ${m[key][0]} matchup${r.targets+r.watches===1?'':'s'}. On ${dateText(g.date,true)}, ${nick(g.opp)} opponents at ${p.pos} average <b>${number(a)} ${m[key][0]}</b> per game (#${a.rank}, ${lift(a)} vs. average).`:
+      `<b>${esc(p.name)}</b> has ${r.targets+r.watches} favorable ${m[key][0]} matchup${r.targets+r.watches===1?'':'s'}. On ${dateText(g.date,true)}, ${a.adj?`the ${nick(g.opp)} rate <b>${a.adj.text}</b> for ${a.adj.who} after adjusting for opponents (${a.adj.likely}). Raw allowance: ${number(a)} ${m[key][0]} per game.`:`${roles[a.p]} average <b>${number(a)} ${m[key][0]}</b> per game against the ${nick(g.opp)} (#${a.rank}, ${lift(a)} vs. average).`}`:
       `No Target or Watch matchups for ${m[key][0]} on your roster. Check waiver targets for a stronger schedule.`;
     return `<p class="fy-priority">${ico('target')}<span>${copy}</span></p>`;
   }
+  // A pick against the next best game of the same week: "Toss-up with Thu" or "Lean 56% over Thu".
+  const callText = g => `${g.call.text} ${g.call.label==='Toss-up'?'with':'over'} ${day(g.call.next.date)}`;
   function gameCell(g,idx,d){
     if(!g)return `<span class="fy-off" data-day="${day(d)}" aria-label="${dateText(d,true)}, off day">–</span>`;
     const a=g.metric;
-    const desc=`${dateText(d,true)}, ${gameAt(g)}, ${time(g.time)} ET${g.backToBack?', back-to-back':''}. ${a?`${number(a)} ${m[key][0]} allowed to ${a.p}, #${a.rank}, ${a.tier}`:'Unrated'}. See all categories.`;
+    const desc=`${dateText(d,true)}, ${gameAt(g)}, ${time(g.time)} ET${g.backToBack?', back-to-back':''}. ${a?a.adj?`${adjNote(a)}. Raw allowance ${number(a)} ${m[key][0]} to ${roles[a.p].toLowerCase()}, #${a.rank}. ${a.adj.label}`:`${number(a)} ${m[key][0]} allowed to ${roles[a.p].toLowerCase()}, #${a.rank}, ${a.tier}`:'Unrated'}. See all categories.`;
     const pick=sync.format().weekly&&g.counted;
-    const label=pick?(g.closeCall?g.closeCall+' among the games shown. ':plan.weekStart&&!plan.truncated?'Best matchup this week. ':'Best matchup among games shown for this week. '):'';
+    const label=pick?(g.call?'Pick of the games shown this week. '+callText(g)+'. ':g.closeCall?g.closeCall+' among the games shown. ':plan.weekStart&&!plan.truncated?'Best matchup this week. ':'Best matchup among games shown for this week. '):'';
     return `<button class="fy-game ${a?a.tier.toLowerCase():'neutral'}${pick?' fy-weekly':''}" data-f="game" data-v="${idx}" data-date="${d}" data-day="${day(d)}" title="${label}${desc}" aria-label="${label}${desc}">
-      <b><small>${g.home?'vs':'@'} </small>${g.opp}${g.backToBack?'<sup>²</sup>':''}</b><span>${a?'#'+a.rank+'<i> · </i><em>'+number(a)+'</em>':'–'}</span></button>`;
+      <b><small>${g.home?'vs':'@'} </small>${g.opp}${g.backToBack?'<sup>²</sup>':''}</b><span>${a?(a.adj?a.adj.text:'#'+a.rank)+'<i> · </i><em>'+number(a)+'</em>':'–'}</span></button>`;
   }
   function roleSwitcher(r){
     if(!r.rolePicks)return '';
     const p=r.player;
-    const options=r.rolePicks.map(({pos,best})=>{
+    const options=r.rolePicks.map(({pos,positions:listed,best})=>{
       const label=best?`${day(best.date)} ${gameAt(best)}`:r.games.length?'Unrated':'Off';
       return `<button type="button" data-f="role" data-v="${p.id}" data-role="${pos}" aria-pressed="${pos===p.pos}">
-        <b>${pos}</b> ${label}${best?.closeCall?' <small>'+best.closeCall+'</small>':''}</button>`;
+        <b>${listed.join('/')}</b> ${label}${best?.call?.chance?' <small>'+best.call.text+'</small>':best?.closeCall?' <small>'+best.closeCall+'</small>':''}</button>`;
     });
     return `<div class="fy-roles" role="group" aria-label="Matchup role for ${esc(p.name)}">
       <span>Matchup role</span>${options.join('')}</div>`;
@@ -131,11 +133,12 @@ function fantasyManager(){
           <span class="fy-gp">${r.games.length}<small> GP</small></span>
           <div class="fy-days">${games}</div>
           ${a?`<button class="fy-strong" data-f="game" data-v="${idx}" data-date="${g.date}">
-            ${g.closeCall?'<span class="fy-close">'+g.closeCall+'</span>':tier(a)}<span><b>${day(g.date)} ${gameAt(g)}</b> · #${a.rank}</span><span>${number(a)} ${m[key][0]} <strong class="${a.tier.toLowerCase()}">${lift(a)}</strong></span></button>`:`<span class="fy-none">${r.games.length?'No split':'No games'}</span>`}
+            ${g.closeCall?'<span class="fy-close">'+g.closeCall+'</span>':tier(a)}${a.adj?`<span><b>${day(g.date)} ${gameAt(g)}</b> <strong class="${a.tier.toLowerCase()}">${a.adj.text}</strong></span><span>${a.adj.likely.replace(/^./,c=>c.toUpperCase())}</span>${g.call?`<span class="fy-call">${callText(g)}</span>`:''}`:`<span><b>${day(g.date)} ${gameAt(g)}</b> · #${a.rank}</span><span>${number(a)} ${m[key][0]} <strong class="${a.tier.toLowerCase()}">${lift(a)}</strong></span>`}</button>`:`<span class="fy-none">${r.games.length?'No split':'No games'}</span>`}
           ${roleSwitcher(r)}
         </article>`;
       }).join('')}</div>`;
   }
+  const names=codes=>codes.map(p=>roles[p].toLowerCase()).join(', ').replace(/, (?=[^,]*$)/,' and ');
   function shortlist(){
     return plan.streamers.filter(r=>position==='Any'||r.player.pos===position);
   }
@@ -161,7 +164,7 @@ function fantasyManager(){
        <div class="fy-weights">${formats.keys.map(k=>`<label>${m[k][0]}<input type="number" required step="any" id="weight-${k}" min="${k==='tov'?-100:0}" max="${k==='tov'?0:100}" value="${f.weights[k]}"></label>`).join('')}</div>
        <label>Games included<select id="fy-week"><option value="one" ${f.weekly?'selected':''}>One per player each week</option><option value="all" ${!f.weekly?'selected':''}>All active games</option></select></label>
        <section class="fy-preview" aria-label="Weekly scoring preview" id="fy-preview" aria-live="polite" aria-atomic="true"></section>
-       <p>FP combines position totals. Include any extra three-point bonus under 3PM. Individual bonuses, fouls and shooting adjustments are excluded.</p>
+       <p>FP combines all opposing guards, forwards or centers. Include any extra three-point bonus under 3PM. Individual bonuses, fouls and shooting adjustments are excluded.</p>
        <p>Save updates the custom preset on this device. The original presets stay available.</p>
        <div role="alert"></div>
        <div class="fy-bar"><button class="soft" type="button" data-f="cancel">Cancel</button><button class="solid" type="submit">Save custom scoring</button></div></form>`:
@@ -184,12 +187,12 @@ function fantasyManager(){
     const title=checked?`${changes.length} of ${checked} weekly FP picks change`:'No weekly picks to compare';
     const warnings=[];
     if(truncated)warnings.push(`Only ${dates.length} of 7 days covered. Comparing available games only.`);
-    if(unrated.length)warnings.push(`Skipped ${unrated.join(', ')}. Both settings need all 30 defenses and a positive position average.`);
-    if(changes.some(x=>x.prior.closeCall||x.next.closeCall))warnings.push('Ties highlight the earlier game. Close calls can come from rounding.');
+    if(unrated.length)warnings.push(`Skipped ${names(unrated)}. Both settings need all 30 defenses and a positive position average.`);
+    if(changes.some(x=>x.prior.closeCall||x.next.closeCall))warnings.push('Ties highlight the earlier game.');
     const pick=g=>`${day(g.date)} ${gameAt(g)}${g.closeCall?' ('+g.closeCall+')':''}`;
-    const rows=changes.map(({player,prior,next,driver})=>{
+    const rows=changes.map(({player,prior,next,driver,labels})=>{
       const shift=driver?.shift<.005?'less than 0.01':driver?.shift.toFixed(2);
-      const reason=driver?`<p>${m[driver.k][0]} ${current.weights[driver.k]} → ${draft.weights[driver.k]} shifts the gap by ${shift} FP toward ${next.opp}.</p>`:'';
+      const reason=labels?`<p>${labels.map(([opp,from,to])=>`${opp} goes from ${from} to ${to}`).join(' and ')}.</p>`:driver?`<p>${m[driver.k][0]} ${current.weights[driver.k]} → ${draft.weights[driver.k]} shifts the gap by ${shift} FP toward ${next.opp}.</p>`:'';
       return `<li><b>${esc(player.name)} · ${player.team} ${player.pos}</b>
         <div>${pick(prior)} → <strong>${pick(next)}</strong></div>${reason}</li>`;
     });
@@ -215,23 +218,24 @@ function fantasyManager(){
     const warns=plan.truncated?`<p class="fy-cutoff">${ico('calendar')} Only ${plan.dates.length} of ${dayCount} days covered. Saved schedule spans ${dateText(dates[0])} to ${dateText(dates.at(-1))}. Picks use available games only.</p>`:'';
     const legend=`<div class="fy-key"><div>${['Target','Watch','Neutral','Tough'].map(t=>tier({tier:t})).join('')}</div>
       <span>² Second night of a back-to-back</span></div>`;
-    const help=`<p class="fy-explain">Each game shows opponent rank and ${m[key][0]} allowed to that position per game. #1 allows the most. Percentages compare to the 30-team average. Select a matchup for all six categories.</p>`;
+    const sharing='ESPN’s box scores list only guards, forwards and centers, so PG and SG share one number, and so do SF and PF.';
+    const help=E.model?`<p class="fy-explain">Each game shows the gap adjusted for opponents, then the raw ${m[key][0]} allowed to that position per game. “Likely real” is the chance that the gap has the sign shown.${!fmt.weekly?'':key!=='fp'?' Pick chances cover fantasy points only, so these picks read Toss-up.':` Edge means a typical starter does better in the pick than in the next best game at least 60% of the time, Lean 55%, Toss-up less.${E.model.picks?'':' Pick chances are still under review, so every pick reads Toss-up.'}`} ${sharing} Select a matchup for all six categories.</p>`:!D.dv?'':`<p class="fy-explain">Each game shows opponent rank and ${m[key][0]} allowed to that position per game. #1 allows the most. Percentages compare to the 30-team average. ${sharing} Select a matchup for all six categories.</p>`;
     const scope=fullWeek?`${dateText(plan.weekStart,true)} to ${dateText(plan.weekEnd,true)} ET. Includes earlier games.`:'Each week is limited to the dates shown.';
     const weekly=fmt.weekly?`<p class="fy-weeknote"><i></i> ${scope} Best ${m[key][0]} matchup per player among games shown each week. ${(sync.current()?.mode||formats.mode)==='sleeper'?'Check starter eligibility and lock in Sleeper before the next tip.':''}</p>`:'';
-    const unavailable=key==='fp'&&plan.unratedPositions.length?`<p class="fy-cutoff">FP unavailable for ${plan.unratedPositions.join(', ')}. Ratings need complete data and a positive league average. Adjust the weights to reduce the turnover penalty.</p>`:'';
+    const unavailable=key==='fp'&&D.dv&&plan.unratedPositions.length?`<p class="fy-cutoff">FP unavailable for ${names(plan.unratedPositions)}. Ratings need complete data and a positive league average. Adjust the weights to reduce the turnover penalty.</p>`:'';
     host.innerHTML=`${sync.banner()}${scoringBar()}<div class="fy-controls">${controls}</div>${warns}${unavailable}${weekly}
       <div class="fy-panel">${overview()}${activeRoster().length?priority()+legend+calendar(plan.rows,false)+help:''}</div>
       <div class="fy-panel">
         <div class="fy-stream">
           <div><h2>Waiver targets <span class="fy-count">${picks.length}</span></h2>
           <p>Look for ${m[key][2]} from these team and position combinations. Check minutes, injuries and league availability before adding anyone.</p></div>
-          ${picker('Waiver position',['Any',...positions].map(p=>tag(p,'pos',p,p===position)))}
+          ${picker('Waiver position',['Any',...groups].map(p=>tag(roles[p]??p,'pos',p,p===position)))}
         </div>
         ${picks.length?`${activeRoster().length?'':legend}${calendar(picks.slice(0,shown),true)}${activeRoster().length?'':help}`:
-          '<div class="fy-nopicks">No Target or Watch matchups here. Try another category, position or date.</div>'}
+          `<div class="fy-nopicks">${D.dv?'No Target or Watch matchups here. Try another category, position or date.':'Waiver targets need position numbers, and this edition has none.'}</div>`}
         ${picks.length>5?`<button class="fy-more" data-f="more">${shown>=picks.length?'Show top 5':`Show ${Math.min(10,picks.length-shown)} more`}${ico('chev')}</button>`:''}
       </div>
-      <p class="fy-method">Ordered by Target games, Watch games, ${fmt.weekly?'':'neutral games, '}then best matchup. ${fmt.weekly?'Only the highlighted games affect this order. ':''}Position totals combine all players at that position. Check minutes and availability before setting a lineup.</p>
+      <p class="fy-method">Ordered by Target games, Watch games, ${fmt.weekly?'':'neutral games, '}then best matchup. ${fmt.weekly?'Only the highlighted games affect this order. ':''}Totals combine all opposing guards, forwards or centers. Check minutes and availability before setting a lineup.</p>
       <dialog id="fy-modal" aria-labelledby="fy-title"></dialog>`;
     modal=$('fy-modal');
     if(focus)host.querySelector(focus)?.focus({preventScroll:true});
@@ -250,7 +254,7 @@ function fantasyManager(){
      <fieldset class="fy-role-list"><legend>Roles to compare</legend>
        ${positions.map(pos=>`<label><input id="fy-role-${pos}" type="checkbox" ${pos===p.pos?'checked disabled':p.positions?.includes(pos)?'checked':''}>${pos}</label>`).join('')}
      </fieldset>
-     <p>Choose the role you expect on court. Add other positions to compare their best matchups on the calendar.</p>
+     <p>Choose the role you expect on court. Add other positions to compare matchups on the calendar. PG and SG share one number, and so do SF and PF.</p>
      <div role="alert"></div>
      <div class="fy-bar">${edit?'<button class="fy-danger" type="button" data-f="remove">Remove</button>':'<button type="button" class="soft" data-f="cancel">Cancel</button>'}
      <button class="solid" type="submit">${edit?'Save changes':'Add to roster'}</button></div></form>`);
@@ -279,25 +283,26 @@ function fantasyManager(){
   function detail(r,d,idx){
     const p=r.player,g=r.games.find(g=>g.date===d);
     const fmt=sync.format();
-    const risk=E.value(g.opp,'tov',0,p.pos);
-    const turnover=(fmt.risk||fmt.weights?.tov<0)&&risk!=null?`<p>Turnover risk · ${risk.toFixed(1)} per game for opposing ${p.pos}s. ${fmt.weights?`Each costs ${-fmt.weights.tov} FP.`:'Lower is better.'}</p>`:'';
+    const who=roles[E.group(p.pos)],risk=E.value(g.opp,'tov',0,p.pos);
+    const turnover=(fmt.risk||fmt.weights?.tov<0)&&risk!=null?`<p>Turnover risk · ${risk.toFixed(1)} per game for opposing ${who.toLowerCase()}. ${fmt.weights?`Each costs ${-fmt.weights.tov} FP.`:'Lower is better.'}</p>`:'';
+    const adjusted=metrics().some(k=>g.metrics[k]?.adj);
     const values=fmt.weights?`<p class="fy-formula"><b>${fmt.name}</b><br>${formats.keys.filter(k=>fmt.weights[k]).map(k=>m[k][0]+' × '+fmt.weights[k]).join(' · ')}</p>`:'';
     dialog(`${p.team} ${gameAt(g)}`,`<div class="fy-pitch" style="--team:${hue(p.team)}">
-      ${logo(p.team)}<div><h3>${esc(p.name||nick(p.team))} · ${p.pos}</h3>
+      ${logo(p.team)}<div><h3>${esc(p.name||nick(p.team))} · ${p.name?p.pos:who}</h3>
       <p>${dateText(d,true)} · ${time(g.time)} ET${g.backToBack?' · Back-to-back':''}</p></div></div>
-      <p>${nick(g.opp)} opponent stats for ${roles[p.pos].toLowerCase()} through ${dateText(D.positionDate)}. Rank and gap use all 30 defenses at the same position.</p>
+      ${D.dv?`<p>What the ${nick(g.opp)} allow to all ${who.toLowerCase()}, through ${dateText(D.positionDate)}.${adjusted?' Adjusted removes the offenses they faced and home court.':' Rank and gap use all 30 defenses.'}</p>`:''}
       ${decisionNote(r,g,fmt)}
       <div class="fy-splits">
-       <div><span>Stat</span><span>Allowed</span><span>Rank</span><span>Avg</span><span>Gap</span><span>Rating</span></div>
+       <div>${(adjusted?['Stat','Raw','Rank','Adjusted','Likely real','Rating']:['Stat','Allowed','Rank','Avg','Gap','Rating']).map(text=>`<span>${text}</span>`).join('')}</div>
        ${metrics().map(k=>{
          const a=g.metrics[k];
-         return `<div class="${key===k?'fy-on':''}"><b>${m[k][0]}</b>${a?`<b>${number(a)}</b><span>#${a.rank}</span><span>${a.avg.toFixed(2)}</span><span title="${delta(a)} per game">${lift(a)}</span>${tier(a)}`:'<span>—</span>'.repeat(5)}</div>`;
+         return `<div class="${key===k?'fy-on':''}"><b>${m[k][0]}</b>${a?.adj?`<b title="Average ${a.avg.toFixed(2)}, gap ${lift(a)}">${number(a)}</b><span>#${a.rank}</span><span class="${adjTone(a)}">${a.adj.text}</span><span title="${a.adj.likely}">${adjSure(a)[0]}</span>${tier(a)}`:a&&adjusted?`<b title="Average ${a.avg.toFixed(2)}, gap ${lift(a)}">${number(a)}</b><span>#${a.rank}</span><span>–</span><span>–</span>${tier(a)}`:a?`<b>${number(a)}</b><span>#${a.rank}</span><span>${a.avg.toFixed(2)}</span><span title="${delta(a)} per game">${lift(a)}</span>${tier(a)}`:'<span>—</span>'.repeat(5)}</div>`;
        }).join('')}
       </div>
       ${turnover}${values}
-      <p>These are combined position totals. ${fmt.weights?fmt.summary:''} Check the player’s role and availability before setting a lineup.</p>
+      <p>These totals combine all opposing ${who.toLowerCase()}. ${fmt.weights?fmt.summary:''} Check the player’s role and availability before setting a lineup.</p>
       <div class="fy-bar"><button class="soft" data-f="cancel">Close</button>
-      ${sync.current()?'<button class="plain" data-f="sl-manage">Manage team</button>':`<button class="plain" data-f="${p.name?'edit':'pick'}" data-v="${idx}">${p.name?'Edit player':`Add a ${p.team} ${p.pos}`}</button>`}</div>`);
+      ${sync.current()?'<button class="plain" data-f="sl-manage">Manage team</button>':`<button class="plain" data-f="${p.name?'edit':'pick'}" data-v="${idx}">${p.name?'Edit player':`Add a ${p.team} ${one[p.pos].toLowerCase()}`}</button>`}</div>`);
   }
   function submit(event){
     event.preventDefault();
@@ -384,15 +389,17 @@ function fantasyManager(){
     const lines=[['Group','Name','Team','Position','Date','Opponent','Court','Time ET','Back-to-back','Stat','Position allowed per game','Rank','League mean','Difference','Gap %','Rating','Positions through']];
     const fmt=sync.format();
     lines[0].push('Format','Games included','Weekly highlight','FP weights','Scoring scope','Roster positions');
+    if(E.model)lines[0].push('Adjusted gap %','Likely real %','Pick vs next best game');
     const breakdown=fmt.weights?formats.keys.map(k=>m[k][0]+' '+fmt.weights[k]).join(' / '):'';
     function push(r,group){
       const p=r.player;
       for(const g of r.games.length?r.games:[null]){
         const a=g?.metric;
         lines.push([group,p.name,p.team,p.pos,g?.date||'',g?.opp||'',g?(g.home?'Home':'Away'):'Off',g?.time||'',
-          g?.backToBack==null?'':g.backToBack?'Yes':'No',m[key][0],a?.v,a?.rank,a?.avg.toFixed(3),a?.delta.toFixed(3),a?.lift.toFixed(2),a?.tier,D.positionDate]);
+          g?.backToBack==null?'':g.backToBack?'Yes':'No',m[key][0],a?.v.toFixed(3),a?.rank,a?.avg.toFixed(3),a?.delta.toFixed(3),a?.lift.toFixed(2),a?.adj?.label??a?.tier,D.positionDate]);
         lines.at(-1).push(fmt.name,fmt.weekly?'One per week':'All active games',fmt.weekly&&g?(g.counted?'Yes':'No'):'',breakdown,fmt.summary,
           group==='Roster'?(p.positions||[p.pos]).join('/'):'');
+        if(E.model)lines.at(-1).push(a?.adj?.lift.toFixed(2),a?.adj?.sized?a.adj.sure:'',g?.call?.text);
       }
     }
     for(const r of plan.rows)push(r,'Roster');

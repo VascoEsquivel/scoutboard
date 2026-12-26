@@ -70,6 +70,7 @@
 #fantasy .fy-strong>span{display:block;white-space:nowrap}
 #fantasy .fy-strong .tier{display:flex;font-size:.78rem}
 #fantasy .fy-strong strong{margin-left:4px}
+#fantasy .fy-strong .fy-call{color:#cbd3df;font-weight:600}
 #fantasy .fy-more{justify-content:center;border-top:1px solid var(--hair);width:100%;padding:13px;color:var(--hot);font-size:.84rem}
 #fantasy .fy-more:hover{background:var(--raised)}
 #fantasy dialog{width:min(500px,94vw)}
@@ -171,6 +172,7 @@
  #fantasy .fy-days{gap:2px}
  #fantasy .fy-game,#fantasy .fy-off{border-radius:5px;min-height:64px}
  #fantasy .fy-game b,#fantasy .fy-game span{font-size:.72rem}
+ #fantasy .fy-game span{white-space:normal}
  #fantasy .fy-splits>div{font-size:.73rem;gap:3px}
  #fantasy .fy-splits .tier{font-size:.69rem}
  #fantasy .fy-splits .tier:before{display:none}

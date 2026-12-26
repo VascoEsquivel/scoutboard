@@ -185,3 +185,52 @@ export function groupRows(history,log){
   }
   return rows;
 }
+
+// What each defense has allowed to opposing guards, forwards and centers: exact totals
+// and the number of games behind them (n). Only games that pass every check count. The
+// cutoff is the last day that has one and by which they make up at least 98% of history's
+// games, so a late or thin log gives an older table. Up to 2% of games can still be missing,
+// also from the newest day. Every team needs ten games, as in teamRates. A log that cannot
+// supply this throws.
+export function positionTable(log,history){
+  checkLog(log);
+  const exact=new Set(), days=new Map();
+  for(const g of history.games){
+    const day=days.get(g.date)??days.set(g.date,[0,0]).get(g.date);
+    day[0]++;
+    if(!Object.hasOwn(log.games,g.id))continue;
+    try{
+      checkGame(log.games[g.id],g,log.players,new Set());
+    }catch{continue}
+    exact.add(g.id);
+    day[1]++;
+  }
+  let through=null, played=0, logged=0;
+  for(const [date,[games,verified]] of [...days].sort(([a],[b])=>a<b?-1:1)){
+    played+=games;
+    logged+=verified;
+    if(verified && logged>=coverageNeeded(played))through=date;
+  }
+  const keys=Object.keys(fpWeights), teams=[...new Set(history.games.flatMap(g=>[g.away,g.home]))].sort();
+  const data=Object.fromEntries(teams.map(t=>[t,{n:0,...Object.fromEntries(groups.map(g=>[g,Object.fromEntries(keys.map(k=>[k,0]))]))}]));
+  for(const r of groupRows({games:history.games.filter(g=>exact.has(g.id) && g.date<=through)},log)){
+    if(r.g==='TEAM')data[r.def].n++;
+    else for(const k of keys)data[r.def][r.g][k]+=r[k];
+  }
+  check(teams.length===30 && teams.every(t=>data[t].n>=10),'Player log has fewer than ten verified games for a team');
+  return {through,data};
+}
+
+// One row per starter and game, in history order. Same positions as groupRows.
+export function starterRows(history,log){
+  const rows=[];
+  for(const g of history.games){
+    if(!Object.hasOwn(log.games,g.id))continue;
+    for(const [field,off,def] of [['a',g.away,g.home],['h',g.home,g.away]])for(const row of log.games[g.id][field]){
+      if(!row[column.starter])continue;
+      rows.push({id:g.id,date:g.date,player:row[0],g:log.players[row[0]][1],off,def,
+        ...Object.fromEntries(Object.keys(fpWeights).map(k=>[k,row[column[k]]]))});
+    }
+  }
+  return rows;
+}

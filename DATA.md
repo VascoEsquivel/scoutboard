@@ -1,6 +1,6 @@
 # Completed game history
 
-Run `node refresh-history.mjs` from the repository root with Node.js 22 or newer. It extends `history.json` through the previous Eastern calendar day. Once the file has complete team totals, a second run with the same cutoff adds no games. Run `node --test test-refresh-*.mjs test-final-box.mjs test-player-log.mjs test-archive-positions.mjs` to verify the importers offline.
+Run `node refresh-history.mjs` from the repository root with Node.js 22 or newer. It extends `history.json` through the previous Eastern calendar day. Once the file has complete team totals, a second run with the same cutoff adds no games. Run `node --test test-refresh-*.mjs test-final-box.mjs test-player-log.mjs` to verify the importers offline.
 
 The [ESPN NBA scoreboard](https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard) supplies the league calendar, final scores and basic team totals. The importer checks each new final against its [ESPN game summary](https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=401909088) before adding the remaining stats. It checks that the player lines add up to the team totals. `history.json` keeps team totals only. Since v4.2.0 the player lines themselves are kept in a separate file, `player-log.json`, described below. Each stored result contains the game ID, Eastern date, away and home teams, and their respective totals under `a` and `h`. When ESPN later corrects a saved game, the history can follow it, as described under [ESPN corrections](#espn-corrections).
 
@@ -44,7 +44,7 @@ A game is kept only if its lines rebuild the verified team totals exactly: point
 - `node refresh-players.mjs --backfill` downloads the ESPN summary for each history game missing from the log, three at a time and at most 700 per run, and saves after every 50 games. Each summary must match the game saved in `history.json`, or be a correction ESPN made since, as described below. A rerun skips logged games and retries only the ones that failed. When the only change is a newer cutoff, it updates `through` and nothing else. It never fails the job. Problems are printed as warnings. A 4xx error reply other than 408 or 429, such as 404 for a game ESPN no longer serves, counts against that game alone. Other failed downloads, such as no reply, a 5xx server error, or a 408 timeout or 429 rate-limit reply, count as network failures, because a later try may succeed. Three network failures in a row stop the downloads until the next run.
 - `node refresh-players.mjs --check` checks the log offline and prints how many games it covers. It exits with an error if any logged game fails a check, if the log's cutoff differs from `history.json`, or if fewer than 98% of the history's games are logged.
 
-Only the build reads the log, for Form's ratings report card described in the [README](README.md#matchup-ratings-report-card). The build makes the card when every logged game is in `history.json` and passes every check above, the log's cutoff matches `history.json`, and the log covers at least 98% of the history's games, rounded up. For 452 games that means at least 443. The card then says how many of the history's games have verified player lines. Otherwise the build prints a warning, hides the card and produces the same page as without the log. The log takes about 1 KB per game, a little over 1 MB for a full regular season.
+Only the build reads the log, for the [position numbers](#position-numbers), for Form's ratings report card described in the [README](README.md#matchup-ratings-report-card) and for the [opponent-adjusted ratings](#opponent-adjusted-ratings). It makes the card and the ratings when every logged game is in `history.json` and passes every check above, the log's cutoff matches `history.json`, and the log covers at least 98% of the history's games, rounded up. For 452 games that means at least 443. The card then says how many of the history's games have verified player lines. Otherwise the build prints `Ratings report card hidden and matchup model paused (…).` and hides the card. Position ratings then follow the v4.2 rules and a note says so. When only the adjusted ratings fail, the card keeps its four older predictions and the build prints `Matchup model paused (…).` None of this ever stops the build. The log takes about 1 KB per game, a little over 1 MB for a full regular season.
 
 ### ESPN corrections
 
@@ -54,7 +54,49 @@ ESPN sometimes corrects a box score after `history.json` saved the game, by a re
 - **ESPN disagrees with itself.** ESPN's team totals no longer match its own player lines, but the lines still pass every check against the saved totals. `history.json` keeps the saved game and the log accepts the lines.
 - **Anything else** fails as before. The game stays out of the log, and the backfill names it in a warning and tries again on the next run.
 
-A saved game is downloaded again while it is missing from the player log. Each run of `node refresh-history.mjs` also re-checks the saved games from the last three Eastern days. These re-checks are limited in number and never stop or fail the history refresh. While fewer than 98% of the history's games are logged, the card stays hidden.
+A saved game is downloaded again while it is missing from the player log. Each run of `node refresh-history.mjs` also re-checks the saved games from the last three Eastern days. These re-checks are limited in number and never stop or fail the history refresh. While fewer than 98% of the history's games are logged, the card stays hidden and the model stays paused.
+
+## Position numbers
+
+Since v4.3.0 every position number on the page adds up the player log. For each defense the build totals what opposing guards, forwards and centers recorded, by ESPN's position for each player. It stores the exact totals in the page as `dv` with the number of games behind them, `n`, and the page divides one by the other. ESPN's box scores list no finer position, so PG and SG share one number, and so do SF and PF. #1 means most allowed.
+
+Only games that pass every check above count. The table ends on the last day with a verified game by which at least 98% of the history's games are verified, so a log that is late or thin gives an older table. The page shows that date. Up to 2% of games can still be missing, also from the newest day, and the report card says how many games have verified lines. Every team needs at least ten verified games. If one falls short, or there is no valid log, the build prints `Position numbers and ratings report card hidden and matchup model paused (…).` The page then shows team totals only and says why.
+
+Up to v4.2.0 these numbers came from the ArchivePicks tables for five separate positions. The workflow could not refresh that source, so it is no longer used.
+
+## Opponent-adjusted ratings
+
+Since v4.3.0 the build also rates every defense against guards, forwards and centers from the player log, using ESPN's position for each player. `ridge.mjs` solves the equations, `ratings.mjs` replays the season and runs the checks, and `model-runtime.js` reads the result on the page.
+
+**The model.** For each group and each of the seven stats, a team's total in one game is
+
+`league average + offense + defense + home court + noise`
+
+All 30 offenses, all 30 defenses and home court are estimated together (ridge regression), so a defense is not blamed for the offenses it happened to face. A game counts half as much once its two teams have played 25 more games on average. The weights are then scaled to add up to the number of equal games that would hold the same evidence. Without that step, ratings would look too certain late in the season.
+
+**Shrinkage.** Offense and defense effects are pulled toward zero. How hard depends on how much they really vary, estimated from the results themselves (restricted maximum likelihood) over 40 levels from 1 to 1,000 games of prior evidence, plus "no effect at all". Offense levels go down to 0.01 games, because offenses can differ by more than one game's noise. The levels are chosen from earlier games on November 16 and again at each month start. The offense uses its best level. The defense averages over every plausible level, weighted by how plausible the results make each one, because a single level makes weak effects look too certain. The tests use made-up seasons with known effects: the 80% ranges must hold 75% to 85% of them, and after 82 games a rating called 90% likely real must still be right about that often.
+
+**What the page shows.**
+
+- **Adjusted gap**: the defense's effect divided by the league average. For fantasy points it combines the seven stats with the scoring weights in use.
+- **Likely real**: the chance that the gap has the sign shown, from its standard error. The standard error includes how far the plausible levels disagree and how the stats move together. It is rounded down and never above 99%.
+- **Target, Watch and Tough**: `targetRule` in `ratings.mjs` names the rule for single stats and for fantasy points. `raw` applies the page's long-standing rule to the group's unadjusted allowance: top five and at least 5% above average for a Target. The adjusted gap also has to read at least 0.1% in the same direction, so no label contradicts the number beside it. `strict` needs an adjusted gap of at least 5% that is at least 90% likely real. The report card scores both rules, whichever is in use.
+- **Edge, Lean and Toss-up**: the chance that a typical starter scores more against the pick than against the next best game. It weighs the difference between the two adjusted gaps against how much one starter varies from game to game. Edge starts at 60% and Lean at 55%. The chances are checked and shown for fantasy points only. In a single stat one starter often ends two games level, so those picks always read Toss-up.
+
+**The checks.** Each Monday from November 16 is predicted from earlier games only. The marks are constants in `ratings.mjs` (`marks`).
+
+| Check | Has to hold |
+| --- | --- |
+| Ratings | The average miss is no larger than the raw defense allowance's in at least 80% of 28 comparisons. Each group also has to beat at least 18 of 19 replays of the season in which each date's defenses are dealt out at random. Every date keeps its own deal, so new games never change an old one. With no real effect, a group would do that about one time in ten |
+| Ratings for fantasy points | The above, and an average miss at most 0.5% larger than the better of the offense's own average and the raw defense allowance |
+| Pick chances | At least 600 pairs of one starter's games in the same week against two different defenses, a Brier score of at most 0.250 and a calibration error of at most 5 points |
+| Targets | At least 50 results. Targets beat the offense's own average at least 5 points more often than other games at the same position and stat, and the difference is at least twice its standard error, which treats all games against one defense as one unit. `strict` also needs Targets to be at most 15% of games |
+
+A claim is switched on only when its check passes at both of the last two Mondays, and one miss switches it off. A gap that fails keeps its number and loses "likely real". Failed pick chances turn every pick into a Toss-up, and picks then follow the rating and the adjusted gap. A Target that fails is shown as "Watch (under review)". Watch, Tough and the labels on team totals have no check of their own yet.
+
+**False alarms.** On 160 copies of this season with each date's home and away teams paired at random, so that no defense had any effect, sizes were switched on for any one group in 3% to 5% of them and Targets in at most 1%. Pick chances passed in 22%. That does little harm, because such chances stay close to 50% and more than 99% of the picks would still read Toss-up.
+
+The build stores the ratings in the page as `model`, at most 15,360 characters, and the report card as `scorecard`, at most 3,072. A longer one, or a number that is not finite, counts as a failure and is never published. Both depend only on `history.json` and `player-log.json`, so the same files always give the same page.
 
 ## Injury report log
 
@@ -73,13 +115,9 @@ Each line is `{"ts":"<run time, UTC to the second>","rows":[[ESPN ID, code, upda
 
 If the report cannot be downloaded or looks wrong, the script prints a warning, changes nothing and never fails the job.
 
-## Position, tracking and pick-and-roll data
+## Tracking and pick-and-roll data
 
-Run `node refresh-positions.mjs` to update `positions-current.json` from [ArchivePicks](https://archivepicks.com/research/nba/defense-vs-position). The importer checks the season, source update date, all five position headings, column order and all 30 unique teams in each table. It keeps the parenthesized per-game values for points, rebounds, assists, made threes, steals, blocks and turnovers. Scoutboard recomputes ranks across all 30 defenses with #1 meaning most allowed. The source update date can lag the calendar. The position values combine every player listed at each position and cannot establish an individual projection.
-
-Each refresh replaces `positions-current.json`. Since v4.2.0, `node archive-positions.mjs` also keeps a dated copy of each verified table in `archive/positions-<date>.json`, named by the source update date. The copy is byte for byte, written once and never replaced, so later versions can test ratings against the table that was current at the time. It never fails the job.
-
-The NBA [closest-defender](https://www.nba.com/stats/teams/opponent-shots-closest-defender), [Synergy ball-handler](https://www.nba.com/stats/teams/ball-handler?TypeGrouping=defensive) and [roll-man](https://www.nba.com/stats/teams/roll-man?TypeGrouping=defensive) data retain their December 18 snapshot cutoff. The tracking sample counts and Synergy games played belong to that snapshot. Refreshing the team totals never changes those columns. The original team offense and position files remain available for historical build tests.
+The NBA [closest-defender](https://www.nba.com/stats/teams/opponent-shots-closest-defender), [Synergy ball-handler](https://www.nba.com/stats/teams/ball-handler?TypeGrouping=defensive) and [roll-man](https://www.nba.com/stats/teams/roll-man?TypeGrouping=defensive) data retain their December 18 snapshot cutoff and live in `snapshot.json`. The tracking sample counts and Synergy games played belong to that snapshot. Refreshing the team totals never changes those columns. `position.json`, `offense.json` and `offense_splits.json` hold position numbers and team offense through December 18 for the tests. The published page does not use them.
 
 ## Recovery and limits
 
@@ -87,7 +125,7 @@ The importer checks the league calendar for off days. Unfinished games, unexpect
 
 The incremental update keeps previously recorded results, apart from the [ESPN corrections](#espn-corrections) it picks up when it downloads a saved game again. To incorporate an older correction to a logged game, rebuild from the season opener in a separate checkout without a saved history file. Compare the result with the previous log and run the tests before adopting the correction. A new season requires updating the season boundaries and Cup exception.
 
-The Pages workflow caches the three public inputs together. If position or game-log retrieval fails, the workflow keeps that source's last valid file and date. If the schedule cannot be refreshed, all three inputs retain their prior dates. A missing cache falls back to the files in the source branch. A second cache holds `player-log.json`, `status-log.ndjson` and `archive/`. Each successful run saves them under a new key, `nba-2027-players-v1-<run ID>-<attempt>`, and the next run restores the newest copy whose key starts with `nba-2027-players-v1-`. The key never depends on the code, so the logs carry over from one release to the next. The attempt number lets a rerun of the same workflow run save its own copy. Without the cache, the workflow starts from the committed `player-log.json`, and the injury log and archive start empty. Build validation and tests must still pass before publishing. The workflow publishes only `index.html` and `version.json`. It never commits feed updates or reads personal fantasy data.
+The Pages workflow caches `schedule.json` and `history.json` together. If game-log retrieval fails, the workflow keeps the last valid file and date. If the schedule cannot be refreshed, both files retain their prior dates. A missing cache falls back to the files in the source branch. A second cache holds `player-log.json`, `status-log.ndjson` and `archive/`. Each successful run saves them under a new key, `nba-2027-players-v1-<run ID>-<attempt>`, and the next run restores the newest copy whose key starts with `nba-2027-players-v1-`. The key never depends on the code, so the logs carry over from one release to the next. The attempt number lets a rerun of the same workflow run save its own copy. Without the cache, the workflow starts from the committed `player-log.json`, and the injury log starts empty. `archive/` holds the dated position tables that v4.2.0 kept. Nothing reads or adds to it now. It stays in the list because GitHub matches a cache by its exact paths, so leaving it out would lose the saved injury reports. Build validation and tests must still pass before publishing. The workflow publishes only `index.html` and `version.json`. It never commits feed updates or reads personal fantasy data.
 
 # Refresh the NBA schedule
 
@@ -101,10 +139,8 @@ Run these commands from the repository root with Node.js 22 or newer.
 | `node refresh-history.mjs` | Updates verified team box scores, re-checks the last three days for ESPN corrections and extends the player log when it is in step. |
 | `node refresh-players.mjs --backfill` | Adds history games missing from the player log, following ESPN's corrections. Reports problems as warnings and always exits 0. |
 | `node refresh-players.mjs --check` | Checks the player log offline and prints its coverage. Exits 1 if a logged game fails a check, the cutoff differs or fewer than 98% of games are logged. |
-| `node refresh-positions.mjs` | Refreshes the independent position allowances. |
-| `node archive-positions.mjs` | Keeps a dated copy of the current position table. |
 | `node refresh-status.mjs` | Adds an injury report snapshot when the report changed. |
-| `node build.mjs` | Builds the static page from local data. |
+| `node build.mjs` | Builds the static page from local data, including the position numbers, the report card and the adjusted ratings. |
 
 The importer reads [ESPN’s public NBA scoreboard](https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard) once for each date with `?dates=YYYYMMDD`. It needs no API key. The requests contain only the dates. The feed is an external dependency and its availability and format can change.
 

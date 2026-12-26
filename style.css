@@ -75,6 +75,7 @@ select option{background:#1b1f26;color:var(--ink);font:1rem var(--text)}
 .choices button{color:#abb4c3;font-size:.875rem;font-weight:590;white-space:nowrap;height:100%;padding:0 14px;min-width:46px;border-radius:6px;letter-spacing:-.007em}
 .choices button:hover,.quick:hover,.twosides button:hover{background:#242932;color:#fff}
 .choices button[aria-pressed=true],.twosides button[aria-pressed=true],.quickroles button[aria-pressed=true]{background:#313641;color:#fff;box-shadow:0 1px 3px #06070944}
+.choices button:disabled{color:#656c7a;background:none}
 #positions button{font-weight:650;padding-inline:17px;min-width:52px}
 #positions button[aria-pressed=true]{color:#1f110b;background:var(--orange);box-shadow:inset 0 1px 0 #ffc29966,0 2px 8px #ff76311a}
 #positions .r-ALL{padding-inline:18px}
@@ -84,6 +85,7 @@ select option{background:#1b1f26;color:var(--ink);font:1rem var(--text)}
 #attackfield{width:212px}
 .seasonOnly svg{width:15px;margin-right:7px}
 #callout{font-size:.88rem;line-height:1.5;color:#c1c8d3;margin-top:15px;padding-left:11px;border-left:2px solid var(--orange)}
+#callout:not([hidden])~:is(#courtView,#fantasy){margin-top:22px}
 #insights{margin:19px 0 25px;display:grid;grid-template-columns:minmax(0,1.67fr) minmax(385px,1fr);gap:16px}
 .feature,.sides,.blank,#board{border-radius:16px;overflow:hidden;background-color:var(--panel);border:1px solid var(--edge)}
 .feature,.secondary,.counter{text-align:left;position:relative;width:100%;isolation:isolate}
@@ -154,6 +156,7 @@ select option{background:#1b1f26;color:var(--ink);font:1rem var(--text)}
 #explain{display:flex;gap:10px;align-items:center}
 #explain b{font-weight:560;color:#cdd4df}
 .key{font-size:.79rem;white-space:nowrap;font-weight:490;color:#b0b9c6;gap:3px}
+.key span{display:contents}
 .key:hover{color:white}
 .key b{width:16px;height:9px;background:#414750;border-radius:1.6px}
 .key b:nth-child(1){background:#268e79;margin-left:6px}
@@ -167,9 +170,9 @@ table{width:100%;border-collapse:separate;border-spacing:0;text-align:center;fon
 th,td{padding:0}
 .bigtable{min-width:920px;white-space:nowrap}
 .bigtable.dense{min-width:1138px}
-.bigtable.fivetable{min-width:815px}
+.bigtable.threetable{min-width:640px}
 .pcell .unit{font-size:.747rem;font-weight:620;letter-spacing:.02em;opacity:.88}
-.fivetable .pcell{min-width:87px}
+.threetable .pcell{min-width:87px}
 #tableBox.longTable{max-height:75vh;max-height:75dvh;scroll-padding-top:44px}
 .longTable thead th{position:sticky;top:0;z-index:2;box-shadow:0 1px #333944}
 .longTable thead th.sticky{z-index:3}
@@ -177,8 +180,8 @@ th,td{padding:0}
 .feature:has(.neutral) h2 span{color:#ccd2dc}
 .feature:has(.watch) h2 span{color:#f6c581}
 @media(max-width:730px){
- .bigtable.fivetable{min-width:0}
- .fivetable .pcell{min-width:78px}
+ .bigtable.threetable{min-width:0}
+ .threetable .pcell{min-width:78px}
 }
 .bigtable th,.bigtable td{border-bottom:1px solid #272d35}
 .bigtable thead th{background:#1c2028;height:41px;color:#b4bdcb;font-size:.8rem;letter-spacing:.01em;border-top:1px solid #2a303a;font-weight:610}
@@ -408,8 +411,7 @@ dialog::backdrop{background:#05070bb5;backdrop-filter:blur(5px)}
  .datefield i:first-child{display:none}.datefield i:last-child{right:5px}.datefield i:last-child svg{width:12px}
  .filters{display:grid;grid-template-columns:1fr;gap:9px}
  #positions,.filterend{width:100%}
- #positions button{flex:1;height:100%;font-size:.848rem;padding-inline:2px;min-width:0}
- #positions .r-ALL,#positions .r-FIVE{flex:1.4;min-width:48px;padding:0 5px}
+ #positions button{flex:1 1 auto;height:100%;font-size:.848rem;padding-inline:2px;min-width:0}
  #positions{height:41px}
  .filterend{display:flex;justify-content:space-between;align-items:center}
  #gamefield,#gamefield.big,#attackfield{flex:1;width:auto;min-width:0}
@@ -554,7 +556,7 @@ dialog::backdrop{background:#05070bb5;backdrop-filter:blur(5px)}
 @media(max-width:350px){.intro h1{font-size:1.18rem}.intro{display:flex;align-items:flex-start;flex-wrap:wrap}.facts{order:3;width:100%}.filterend{flex-wrap:wrap}.filterend .field{min-width:115px}.statline>div{padding-inline:7px}}
 
 @media(max-width:730px){
- .bigtable.fivetable .pcell{min-width:79px}
+ .bigtable.threetable .pcell{min-width:79px}
  #find input{font-size:1rem}
  .tabs button{flex:none}
 }
@@ -568,7 +570,6 @@ dialog::backdrop{background:#05070bb5;backdrop-filter:blur(5px)}
  nav{gap:14px}
  nav button{font-size:.84rem}
  #count{min-width:17px}
- #positions .r-ALL,#positions .r-FIVE{min-width:43px;font-size:.813rem}
  .intro h1{font-size:1.19rem}
  .statline small{font-size:.73rem}
 }

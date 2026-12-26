@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {tenGames} from './synthetic-league.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
 const scout = vm.runInNewContext(read('engine.js') + '\ncreateScoutEngine');
@@ -12,7 +13,7 @@ const config = (store = new Map()) => vm.runInNewContext(source, {
 });
 const data = {...JSON.parse(read('snapshot.json')), dv: JSON.parse(read('position.json')).data};
 const teams = Object.keys(data.teams);
-const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
+const positions = ['PG', 'SG', 'SF', 'PF', 'C'], groupOf = {PG: 'G', SG: 'G', SF: 'F', PF: 'F', C: 'C'};
 const roster = teams.flatMap(team => positions.map(pos => ({id: team + pos, team, pos})));
 const E = scout(data);
 const F = fantasy(data, E);
@@ -33,21 +34,24 @@ const points = {
 const categories = {h2h9: true, h2h8: false, most: true, roto9: true, roto8: false};
 const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-8, x + ' vs ' + y);
 
-// Independent fixed-point reference. Position figures have one decimal place
-// and these test weights have at most three. Keep ranks and thresholds exact.
-function reference(pos, w) {
-  const units = teams.map(t => stats.reduce((sum, k) =>
-    sum + Math.round(data.dv[t][pos][k] * 10) * Math.round(w[k] * 1000), 0));
-  const sum = units.reduce((a, b) => a + b, 0);
+// Independent whole-number reference. Totals are whole numbers, these test weights have at
+// most three decimals, and a common multiple of the games behind each total keeps the
+// averages whole too. Ranks and thresholds stay exact.
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+function reference(pos, w, dv = data.dv) {
+  const games = teams.map(t => BigInt(dv[t].n)), common = games.reduce((a, b) => a / gcd(a, b) * b);
+  const units = teams.map((t, i) => stats.reduce((sum, k) =>
+    sum + BigInt(dv[t][groupOf[pos]][k]) * BigInt(Math.round(w[k] * 1000)), 0n) * common / games[i]);
+  const sum = units.reduce((a, b) => a + b, 0n), scale = 1000 * Number(common);
   assert.equal(units.length, 30);
-  assert.ok(sum > 0);
+  assert.ok(sum > 0n);
   return Object.fromEntries(teams.map((t, i) => {
     const rank = 1 + units.filter(x => x > units[i]).length;
-    const gap = (30 * units[i] - sum) * 100;
-    const tier = rank <= 5 && gap >= 5 * sum ? 'Target'
-      : rank <= 10 && gap >= 2 * sum ? 'Watch'
-      : rank >= 21 && gap <= -5 * sum ? 'Tough' : 'Neutral';
-    return [t, {rank, tier, v: units[i] / 10000, avg: sum / 300000, lift: gap / sum}];
+    const gap = (30n * units[i] - sum) * 100n;
+    const tier = rank <= 5 && gap >= 5n * sum ? 'Target'
+      : rank <= 10 && gap >= 2n * sum ? 'Watch'
+      : rank >= 21 && gap <= -5n * sum ? 'Tough' : 'Neutral';
+    return [t, {rank, tier, v: Number(units[i]) / scale, avg: Number(sum) / scale / 30, lift: Number(gap) / Number(sum)}];
   }));
 }
 
@@ -64,7 +68,7 @@ function checkSchedule(format, w, weekly) {
     assert.equal(plan.rows.length, roster.length);
     const expectedWaivers = [];
     for (const row of plan.rows) {
-      const {team, pos, id} = row.player;
+      const {team, pos} = row.player, group = groupOf[pos];
       const schedule = span.flatMap(date => data.games[date]
         .filter(([a, b]) => a === team || b === team)
         .map(([a, b]) => ({date, opp: a === team ? b : a})));
@@ -73,12 +77,12 @@ function checkSchedule(format, w, weekly) {
       for (const [i, {date, opp}] of schedule.entries()) {
         const m = row.games[i].metric;
         const expected = tables[pos][opp];
-        covered.add(opp + pos);
+        covered.add(opp + group);
         assert.equal(m, row.games[i].metrics.fp);
         assert.equal(m.k, 'fp');
         assert.equal(m.t, opp);
         assert.equal(m.opp, team);
-        assert.equal(m.p, pos);
+        assert.equal(m.p, group);
         assert.equal(m.rank, expected.rank, opp + ' ' + pos);
         assert.equal(m.tieCount, teams.filter(t=>tables[pos][t].rank===expected.rank).length);
         assert.equal(m.tier, expected.tier);
@@ -99,15 +103,15 @@ function checkSchedule(format, w, weekly) {
       for (const [tier, field] of Object.entries({Target:'targets', Watch:'watches', Neutral:'neutral', Tough:'tough'})) {
         assert.equal(row[field], counted.filter(g => g.tier === tier).length);
       }
-      if (counted.some(g => g.tier === 'Target' || g.tier === 'Watch')) expectedWaivers.push(id);
+      if (counted.some(g => g.tier === 'Target' || g.tier === 'Watch')) expectedWaivers.push(team + group);
     }
-    assert.deepEqual(Array.from(plan.streamers, r => r.player.team + r.player.pos), expectedWaivers);
+    assert.deepEqual(Array.from(plan.streamers, r => r.player.team + r.player.pos), [...new Set(expectedWaivers)]);
   }
-  assert.equal(covered.size, 150);
+  assert.equal(covered.size, 90);
 }
 
 for (const [id, [w, weekly]] of Object.entries(points)) {
-  test(id + ' matches all 150 defensive splits, calendar picks and waiver eligibility', () => {
+  test(id + ' matches all 90 defensive splits, calendar picks and waiver eligibility', () => {
     const league = config();
     assert.equal(league.choose(id), true);
     checkSchedule(league.active, w, weekly);
@@ -123,27 +127,33 @@ test('custom fractional scoring can switch between one game per week and all gam
 });
 
 test('exact zero after a decimal turnover penalty ties across different box scores', () => {
-  // BOS PF 2.4 - 0.8 * 3 and WAS PF 1.6 - 0.8 * 2 are both zero.
+  // BOS 24 - 0.8 * 30 and WAS 16 - 0.8 * 20 are both zero over ten games.
+  const d = tenGames(data, dv => {
+    for (const t of teams) Object.assign(dv[t].F, {pm: 40, tov: 20});
+    Object.assign(dv.BOS.F, {pm: 24, tov: 30});
+    Object.assign(dv.WAS.F, {pm: 16, tov: 20});
+  });
   const w = weights([0, 0, 0, 1, 0, 0, -0.8]);
-  const expected = reference('PF', w);
-  const {rows} = F.plan(roster.filter(p => p.pos === 'PF'), data.date, 7, 'fp', {weights: w});
+  const expected = reference('PF', w, d.dv);
+  const {rows} = fantasy(d, scout(d)).plan(roster.filter(p => p.pos === 'PF'), d.date, 7, 'fp', {weights: w});
   const games = rows.flatMap(r => r.games);
   for (const opp of ['BOS', 'WAS']) {
     const m = games.find(g => g.opp === opp).metric;
     assert.ok(m.v === 0); // Either sign of numeric zero is acceptable.
+    assert.deepEqual([m.rank, m.tieCount], [29, 2]);
     assert.equal(m.rank, expected[opp].rank);
   }
 });
 
 test('decimal FP gaps include the exact 5%, 2% and −5% tier boundaries', () => {
-  const d = structuredClone(data);
+  const d = tenGames(data);
   const [a, b, c, e] = teams;
   // Mean 2.00 FP. Equal-and-opposite adjustments keep the denominator fixed.
-  for (const t of teams) Object.assign(d.dv[t].SG, {pm: 2.8, tov: 2});
-  d.dv[a].SG.pm = 2.9;
-  d.dv[b].SG.tov = 1.9;
-  d.dv[c].SG.tov = 2.1;
-  d.dv[e].SG.pm = 2.7;
+  for (const t of teams) Object.assign(d.dv[t].G, {pm: 28, tov: 20});
+  d.dv[a].G.pm = 29;
+  d.dv[b].G.tov = 19;
+  d.dv[c].G.tov = 21;
+  d.dv[e].G.pm = 27;
   d.games = {[d.date]: [[a, b, '18:00'], [c, e, '19:00']]};
   const w = weights([0, 0, 0, 1, 0, 0, -0.4]);
   const {rows} = fantasy(d, scout(d)).plan([a, b, c, e].map(team => ({team, pos: 'SG'})), d.date, 1, 'fp', {weights: w});
@@ -155,17 +165,18 @@ test('decimal FP gaps include the exact 5%, 2% and −5% tier boundaries', () =>
 });
 
 test('a zero or negative position average cannot generate percentage lifts or waiver targets', () => {
-  // The 30 SG rows total 63 steals and 90 turnovers. A 0.7 penalty exactly cancels the steals.
+  // Guards average 4.2 steals and 6 turnovers, so a 0.7 penalty cancels the steals exactly,
+  // though half the teams are above zero. Forwards end below zero and centers above it.
+  const d = tenGames(data, dv => teams.forEach((t, i) => {
+    Object.assign(dv[t].G, {stl: i % 2 ? 44 : 40, tov: 60});
+    Object.assign(dv[t].F, {stl: 30, tov: 50});
+    Object.assign(dv[t].C, {stl: 20 + i, tov: 10});
+  }));
   const w = weights([0, 0, 0, 0, 1, 0, -0.7]);
-  const {rows, streamers, unratedPositions} = F.plan(roster, data.date, 7, 'fp', {weights: w, weekly: true});
-  const excluded = positions.filter(pos => teams.reduce((net, team) => {
-    const line = data.dv[team][pos];
-    return net + 10 * Math.round(line.stl * 10) - 7 * Math.round(line.tov * 10);
-  }, 0) <= 0);
-  assert.ok(excluded.includes('SG'));
-  assert.deepEqual([...unratedPositions].sort(), excluded.sort());
-  assert.ok(streamers.every(r => !excluded.includes(r.player.pos)));
-  for (const row of rows.filter(r => excluded.includes(r.player.pos))) {
+  const {rows, streamers, unratedPositions} = fantasy(d, scout(d)).plan(roster, d.date, 7, 'fp', {weights: w, weekly: true});
+  assert.deepEqual([...unratedPositions].sort(), ['F', 'G']);
+  assert.ok(streamers.length && streamers.every(r => r.player.pos === 'C'));
+  for (const row of rows.filter(r => r.player.pos !== 'C')) {
     assert.equal(row.best, null);
     assert.equal(row.countedGames.length, 0);
     assert.ok(row.games.every(g => g.metric === null && g.metrics.stl));
@@ -175,8 +186,8 @@ test('a zero or negative position average cannot generate percentage lifts or wa
 test('only missing stats that contribute to a score invalidate a position', () => {
   const d = structuredClone(data);
   const [team, opp] = d.games[d.date][0];
-  delete d.dv[team].PG.tov;
-  delete d.dv[opp].PG.pm;
+  delete d.dv[team].G.tov;
+  delete d.dv[opp].G.pm;
   const engine = fantasy(d, scout(d));
   const metric = id => engine.plan([{team, pos: 'PG'}], d.date, 1, 'fp', config().presets[id]).rows[0].games[0].metric;
   const expected = reference('PG', points.highscore[0])[opp];
@@ -204,7 +215,7 @@ test('category formats never create FP or promote turnovers, including after cha
         assert.equal(game.counted, true);
         assert.deepEqual(Object.keys(game.metrics).sort(), stats.slice(0, -1).sort());
         assert.equal(game.metric, eligible ? game.metrics[stat] : null);
-        if (eligible) assert.equal(game.metric.v, data.dv[game.opp][row.player.pos][stat]);
+        if (eligible) near(game.metric.v, data.dv[game.opp][groupOf[row.player.pos]][stat] / data.dv[game.opp].n);
       }
     }
   }
@@ -302,7 +313,7 @@ test('drafting preserves presets and storage, saving retains each points mode an
 test('preview shows changed full-week picks only, keeping the same player even when rankings reorder', () => {
   const league=config(),date='2026-12-22';
   const list=['SG','SF','C'].map(pos=>({team:'TOR',pos,name:pos}));
-  const draft=league.draft({...sleeper,ast:10},true);
+  const draft=league.draft({...sleeper,reb:1.3},true);
   const result=F.previewWeek(list,date,league.active,draft);
   assert.equal(result.weekStart,'2026-12-21');
   assert.equal(result.weekEnd,'2026-12-27');
@@ -310,27 +321,27 @@ test('preview shows changed full-week picks only, keeping the same player even w
   assert.equal(result.checked,3);
   assert.equal(result.changes.length,1);
   const [{player,prior,next,driver}]=result.changes;
-  assert.equal(player,list[0]);
+  assert.equal(player,list[1]);
   assert.equal(prior.opp,'ORL');
-  assert.equal(next.opp,'WAS');
+  assert.equal(next.opp,'MEM');
   assert.equal(next.closeCall,'Close call');
-  assert.equal(driver.k,'ast');
-  near(driver.shift,6.3);
+  assert.equal(driver.k,'reb');
+  near(driver.shift,.3*(data.dv.MEM.F.reb/data.dv.MEM.n-data.dv.ORL.F.reb/data.dv.ORL.n));
   assert.equal(F.previewWeek(list,date,league.active,league.active).changes.length,0);
   assert.equal(F.previewWeek(list,date,league.active,league.presets.yahoo),null);
   assert.equal(F.previewWeek(list,date,league.presets.h2h9,draft),null);
   const unavailable=F.previewWeek(list,date,league.active,league.draft({...sleeper,tov:-100},true));
   assert.equal(unavailable.changes.length,0);
   assert.equal(unavailable.checked,0);
-  assert.deepEqual([...unavailable.unrated].sort(),['C','SF','SG']);
+  assert.deepEqual([...unavailable.unrated].sort(),['C','F','G']);
 });
 
 test('a changed turnover penalty can move a weekly highlight into a tie, with partial coverage reported', () => {
-  const d=structuredClone(data);
+  const d=tenGames(data);
   const [team,first,last]=teams;
   d.games={'2026-12-21':[[team,first,'18:00']],'2026-12-24':[],'2026-12-27':[[last,team,'20:00']]};
-  Object.assign(d.dv[first].PG,{pts:22,tov:1});
-  Object.assign(d.dv[last].PG,{pts:25,tov:4});
+  Object.assign(d.dv[first].G,{pts:220,tov:10});
+  Object.assign(d.dv[last].G,{pts:250,tov:40});
   const league=config(),engine=fantasy(d,scout(d));
   const current=league.draft(weights([1,0,0,0,0,0,0]),true);
   const proposed=league.draft({...current.weights,tov:-1},true);

@@ -1,12 +1,13 @@
 // The selected team supplies the positions. The other team supplies every allowance.
+// Each number covers all opposing guards, forwards or centers.
 function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {}) {
-  const positions = {PG: 'Point guards', SG: 'Shooting guards', SF: 'Small forwards', PF: 'Power forwards', C: 'Centers'};
+  const positions = {G: 'Guards', F: 'Forwards', C: 'Centers'}, one = {G: 'Guard', F: 'Forward', C: 'Center'};
+  const groups = Object.keys(positions);
   const metrics = {
     fp: ['FP', 'Fantasy points'], ast: ['AST', 'Assists'], pts: ['PTS', 'Points'],
     reb: ['REB', 'Rebounds'], pm: ['3PM', 'Made threes'], stl: ['STL', 'Steals'], blk: ['BLK', 'Blocks']
   };
   const stats = Object.keys(metrics).slice(1);
-  const roles = Object.keys(positions);
   const teams = Object.keys(data.teams).sort((a, b) => data.teams[a][0].localeCompare(data.teams[b][0]));
   const schedule = Object.keys(data.games).filter(d => Array.isArray(data.games[d])).sort();
   const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -25,9 +26,13 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
     return `${h % 12 || 12}${m ? t.slice(2) : ''} ${h < 12 ? 'AM' : 'PM'} ET`;
   };
   const vs = game => `${game.home ? 'vs' : '@'} ${game.opp}`;
-  const tone = m => !m || Math.abs(m.lift) < .05 ? '' : m.lift > 0 ? 'ct-more' : 'ct-less';
+  // With the model on, metrics carry adj: the gap after adjusting for opponents.
+  const {model} = scout, lifted = m => m.adj ? m.adj.lift : m.lift;
+  const level = m => m.adj ? m.adj.text === '0.0%' : Math.abs(m.lift) < .05;
+  const tone = m => !m || level(m) ? '' : lifted(m) > 0 ? 'ct-more' : 'ct-less';
   const pct = m => {
     if (!m) return '—';
+    if (m.adj) return m.adj.text;
     const x = +m.lift.toFixed(1);
     if (!x) return m.lift ? '≈0%' : '0%';
     return (x > 0 ? '+' : '−') + (Math.abs(x) >= 1000 ? Math.abs(x).toExponential(0) : Math.abs(x)) + '%';
@@ -44,10 +49,18 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
   const matchupDate = game => `${day(game.date)} ${vs(game)}`;
   let team, role, date, scoring, game, planner, live;
   let selected = 'fp', compareStat, body = host;
+  const who = () => positions[role].toLowerCase();
 
   // Decompose the signed difference. Fewer turnovers can add points, more can cost points.
   function drivers(first, second) {
     const changes = [];
+    if (first.metrics.fp?.adj) {
+      for (const {k, points} of model.parts(role, scoring.weights, first.opp, second?.opp)) {
+        const label = k === 'tov' ? 'Turnovers' : metrics[k][1];
+        changes.push({delta: points, text: `${label} ${points > 0 ? 'add' : 'cost'} ${model.signed(Math.abs(points)).slice(1)}%`});
+      }
+      return changes.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    }
     for (const key of [...stats, 'tov']) {
       const weight = scoring.weights?.[key];
       if (!weight) continue;
@@ -63,22 +76,21 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
   }
 
   // A share describes this defense alone. The denominator always comes from
-  // the same five position rows, never from the separate team box scores.
+  // the same three rows, never from the separate team box scores.
   function distribution(k) {
-    const values = roles.map(p => scout.value(game.opp, k, 0, p));
+    const values = groups.map(p => scout.value(game.opp, k, 0, p));
     if (!values.every(Number.isFinite)) return null;
     const total = values.reduce((sum, v) => sum + v, 0);
     if (!(total > 0)) return null;
-    return {total, rows: roles.map((p, i) => ({p, v: values[i], share: 100 * values[i] / total}))};
+    return {total, rows: groups.map((p, i) => ({p, v: values[i], share: 100 * values[i] / total}))};
   }
 
   function rankInfo(m) {
     if (!m) return ['—', 'Unrated'];
-    // Weighted ties come from the unrounded, signed FP table, not the two
-    // decimals printed here. Counting stats tie at the source precision.
+    // Ties come from the unrounded averages, not the decimals printed here.
     const count = m.k === 'fp' ? m.tieCount : teams.filter(t => scout.rank(t, m.k, 0, role) === m.rank).length;
     return count > 1 ? [`Tied ${ordinal(m.rank)}`, `Places ${m.rank}–${m.rank + count - 1} of 30`]
-      : ['#' + m.rank, game.opp + ' rank of 30'];
+      : ['#' + m.rank, game.opp + (m.adj ? ' raw rank of 30' : ' rank of 30')];
   }
 
   // On first opening FP, surface the largest opposite lift, if one exists.
@@ -87,8 +99,8 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
     if (key !== 'fp') return key;
     if (compareStat) return compareStat;
     const {fp} = game.metrics;
-    const rated = stats.map(k => game.metrics[k]).filter(Boolean).sort((a,b) => Math.abs(b.lift) - Math.abs(a.lift));
-    return (rated.find(m => tone(fp) && tone(m) && m.lift * fp.lift < 0) || rated[0])?.k;
+    const rated = stats.map(k => game.metrics[k]).filter(Boolean).sort((a,b) => Math.abs(lifted(b)) - Math.abs(lifted(a)));
+    return (rated.find(m => tone(fp) && tone(m) && lifted(m) * lifted(fp) < 0) || rated[0])?.k;
   }
 
   function scoringLink() {
@@ -100,8 +112,9 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
   function scoringComparison(key, category) {
     const m = game.metrics[key], fp = game.metrics.fp, stat = game.metrics[category];
     const target = key === 'fp' ? category : 'fp';
-    const close = x => x && x.lift && Math.abs(x.delta) <= positionPrecision(x.k, scoring.weights) + 1e-8;
-    const opposite = stat && fp && tone(stat) && tone(fp) && stat.lift * fp.lift < 0 && !close(stat) && !close(fp);
+    // Too small for any label: an adjusted gap that reads 0.0%, or a raw one under the 2% a Watch needs.
+    const close = x => x && (x.adj ? level(x) : Math.abs(x.lift) < 2);
+    const opposite = stat && fp && tone(stat) && tone(fp) && lifted(stat) * lifted(fp) < 0 && !close(stat) && !close(fp);
     const reason = 'A rating needs all 30 defenses and a positive league average for this position.';
     let title = 'League scoring', bodyText;
     if (!m) bodyText = reason;
@@ -110,14 +123,14 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
     else {
       title = opposite ? 'Opposite directions' : 'Category vs. FP';
       const parts = drivers(game);
-      const main = parts.find(x => x.delta * fp.lift > 0) || parts[0];
+      const main = parts.find(x => x.delta * lifted(fp) > 0) || parts[0];
       const offset = main && parts.find(x => x.delta * main.delta < 0);
-      bodyText = main ? `${main.text}${offset ? ' while ' + offset.text.replace(/^./, c => c.toLowerCase()) : ''} vs. the NBA average.` : '';
+      bodyText = main ? `${main.text}${offset ? ' while ' + offset.text.replace(/^./, c => c.toLowerCase()) : ''} vs. the NBA average${fp.adj ? ', adjusted for opponents' : ''}.` : '';
       if (!scoring.weights[category]) bodyText = `${metrics[category][0]} has no separate FP weight. ${bodyText}`;
     }
     const near = [stat, fp].filter(close).map(x => metrics[x.k][0]);
-    if (near.length) bodyText += ` ${near.join(' and ')} within rounding of average.`;
-    const pair = stat && fp ? `<button type="button" data-court="compare" aria-label="${metrics[category][0]} ${pct(stat)}, FP ${pct(fp)} vs. average. Show ${metrics[target][1].toLowerCase()}">
+    if (near.length) bodyText += ` ${near.join(' and ')} about average.`;
+    const pair = stat && fp ? `<button type="button" data-court="compare" aria-label="${metrics[category][0]} ${pct(stat)}, FP ${pct(fp)} vs. average${stat.adj && fp.adj ? ', adjusted' : ''}. Show ${metrics[target][1].toLowerCase()}">
       <b class="${tone(stat)}">${metrics[category][0]} ${pct(stat)}</b>
       <b class="${tone(fp)}">FP ${pct(fp)}</b>
       <span>View ${metrics[target][0]} <span aria-hidden="true">→</span></span></button>` : '';
@@ -130,17 +143,17 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
   function shareChart(category, split) {
     if (!category) return '';
     const abbr = metrics[category][0];
-    if (!split) return `<p class="ct-share">Share unavailable. ${abbr} needs all five positions and a positive total against ${game.opp}.</p>`;
+    if (!split) return `<p class="ct-share">Share unavailable. ${abbr} needs guards, forwards and centers and a positive total against ${game.opp}.</p>`;
     const active = split.rows.find(r => r.p === role);
-    const segment = r => `<i class="${r.p === role ? 'ct-active' : ''}" style="width:${r.share.toFixed(4)}%"></i>`;
-    const labels = split.rows.map(r => `<button type="button" data-court="share-${r.p}" aria-pressed="${r.p === role}"
+    const segment = r => `<i class="${r === active ? 'ct-active' : ''}" style="width:${r.share.toFixed(4)}%"></i>`;
+    const labels = split.rows.map(r => `<button type="button" data-court="share-${r.p}" aria-pressed="${r === active}"
       aria-label="Show ${positions[r.p].toLowerCase()}, ${r.share.toFixed(1)}% of ${abbr} against ${game.opp}">
-      ${r.p} <b>${r.share.toFixed(1)}%</b></button>`).join('');
+      ${positions[r.p]} <b>${r.share.toFixed(1)}%</b></button>`).join('');
     return `<section class="ct-share" aria-label="${metrics[category][1]} by position against ${game.opp}">
       <div class="ct-share-title"><h3>${abbr} share vs ${game.opp}</h3>
-        <span>${role} <b>${active.v.toFixed(1)}</b> of ${split.total.toFixed(1)} per game</span></div>
+        <span>${positions[active.p]} <b>${active.v.toFixed(1)}</b> of ${split.total.toFixed(1)} per game</span></div>
       <div class="ct-distribution" aria-hidden="true">${split.rows.map(segment).join('')}</div>
-      <div class="ct-shares" role="group" aria-label="Share of recorded ${metrics[category][1].toLowerCase()} across five positions">${labels}</div>
+      <div class="ct-shares" role="group" aria-label="Share of recorded ${metrics[category][1].toLowerCase()} by position">${labels}</div>
     </section>`;
   }
 
@@ -164,11 +177,15 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
 
   // The floor is decorative. Buttons remain native HTML for keyboard focus and text zoom.
   function floor(rows, key) {
-    const spots = roles.map(p => {
-      const metric = rows[p].find(g => g.date === game.date)?.metrics[key];
-      const label = `${p}, ${positions[p]} · ${metrics[key][0]} · ${metric ? pct(metric) + ' vs. position average' : 'unrated'}`;
+    const rated = p => rows[p].find(g => g.date === game.date)?.metrics[key];
+    const shown = groups.filter(rated), raw = shown.filter(p => !rated(p).adj);
+    const basis = raw.length === shown.length ? 'vs. each position’s NBA average'
+      : `Adjusted for opponents${raw.length ? `, except the raw gap for ${raw.map(p => positions[p].toLowerCase()).join(' and ')}` : ''}`;
+    const spots = groups.map(p => {
+      const metric = rated(p);
+      const label = `${positions[p]} · ${metrics[key][0]} · ${metric?.adj ? pct(metric) + ' adjusted, ' + metric.adj.likely : metric ? pct(metric) + ' vs. position average' : 'unrated'}`;
       return `<button type="button" data-court="role-${p}" class="${tone(metric)}" aria-pressed="${p === role}" aria-label="${label}">
-        <span>${p}</span><b>${pct(metric)}</b></button>`;
+        <span>${positions[p]}</span><b>${pct(metric)}</b></button>`;
     }).join('');
     return `<div class="ct-map">
       <div class="ct-floor" role="group" aria-label="Select a ${team} position against ${game.opp} for ${metrics[key][1].toLowerCase()}">
@@ -192,7 +209,7 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
         </svg>
         ${mark(team)}${spots}
       </div>
-      <p class="ct-key"><span class="ct-more">+ More allowed</span><span class="ct-less">− Less allowed</span><span>vs. each position’s NBA average</span></p>
+      <p class="ct-key"><span class="ct-more">+ More allowed</span><span class="ct-less">− Less allowed</span><span>${basis}</span></p>
     </div>`;
   }
 
@@ -200,14 +217,16 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
     const m = game.metrics[key], abbr = metrics[key][0];
     // Show turnovers as context, never as an offensive target.
     const v = scout.value(game.opp, 'tov', 0, role), avg = scout.mean('tov', 0, role);
-    const tov = Number.isFinite(v) && avg > 0 ? {v, avg, lift: 100 * (v - avg) / avg} : null;
-    const scale = Math.max(10, Math.abs(tov?.lift || 0), ...stats.map(k => Math.abs(game.metrics[k]?.lift || 0)));
+    const adj = model?.rate(game.opp, role, 'tov');
+    const tov = Number.isFinite(v) && avg > 0 ? {v, avg, lift: 100 * (v - avg) / avg, ...(adj ? {adj} : {})} : null;
+    const scale = Math.max(10, Math.abs(tov ? lifted(tov) : 0), ...stats.map(k => Math.abs(game.metrics[k] ? lifted(game.metrics[k]) : 0)));
+    const adjusted = [tov, ...stats.map(k => game.metrics[k])].some(x => x?.adj);
     const lines = [...stats, 'tov'].map(k => {
       const turnover = k === 'tov';
       const stat = turnover ? tov : game.metrics[k];
       const share = shares[k]?.rows.find(r => r.p === role);
       const shareLabel = share ? `${share.v.toFixed(1)} of ${shares[k].total.toFixed(1)} across all positions` : 'Share unavailable';
-      const width = stat ? (50 * Math.abs(stat.lift) / scale).toFixed(3) : 0;
+      const width = stat ? (50 * Math.abs(lifted(stat)) / scale).toFixed(3) : 0;
       return `<tr${key === k ? ' class="ct-selected"' : ''}>
         <th scope="row">${turnover ? 'Turnovers' : metrics[k][1]}</th>
         <td>${stat ? amount(stat.v, k) : '—'}</td><td>${stat ? stat.avg.toFixed(2) : '—'}</td>
@@ -217,35 +236,45 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
     }).join('');
     return `<article class="ct-detail">
       <div class="ct-title"><div><p>${dateLabel(game.date)} · ${tip(game.time)}</p>
-        <h2>${team} ${positions[role].toLowerCase()} ${vs(game)}</h2></div>
+        <h2>${team} ${who()} ${vs(game)}</h2></div>
         <div class="ct-gap ${tone(m)}"><strong>${pct(m)}</strong>
-          <span>${m ? gap(m) + ' ' + abbr + ' vs NBA' : 'Unrated'}</span></div></div>
+          <span>${m?.adj ? m.adj.likely : m ? gap(m) + ' ' + abbr + ' vs NBA' : 'Unrated'}</span></div></div>
       <div class="ct-numbers">
-        <div><b>${m ? amount(m.v, key) : '—'}</b><span>${abbr} vs ${game.opp}</span></div>
+        <div><b>${m ? amount(m.v, key) : '—'}</b><span>${model ? 'Raw ' : ''}${abbr} vs ${game.opp}</span></div>
         <div><b>${m ? m.avg.toFixed(2) : '—'}</b><span>NBA average</span></div>
         <div><b>${rank[0]}</b><span>${rank[1]}</span></div>
       </div>
       ${scoringComparison(key, category)}
       <table aria-label="${positions[role]} against ${name(game.opp)} compared with all 30 defenses">
-        <thead><tr><th scope="col">Per game</th><th scope="col">${game.opp}</th><th scope="col">NBA</th><th scope="col" title="Share across all five positions vs ${game.opp}">${role} share</th><th scope="col">vs. NBA</th></tr></thead>
+        <thead><tr><th scope="col">Per game</th><th scope="col">${game.opp}</th><th scope="col">NBA</th><th scope="col" title="Share of what guards, forwards and centers record vs ${game.opp}">${one[role]} share</th><th scope="col">${adjusted ? 'Adjusted' : 'vs. NBA'}</th></tr></thead>
         <tbody>${lines}</tbody>
       </table>
-      <p class="ct-scope">All players at ${role} combined. Share uses all five positions vs ${game.opp}. Lower turnovers are better.</p>
+      <p class="ct-scope">All opposing ${who()} combined. Share compares them with everyone who faced ${game.opp}. Lower turnovers are better.</p>
     </article>`;
   }
 
   function comparison(rated, leaders, key) {
     const abbr = metrics[key][0];
     if (!rated.length) return `No ${abbr} ratings for the games shown.`;
-    if (rated.length === 1) return `Only one rated game shown for ${team} ${positions[role].toLowerCase()}.`;
-    const best = leaders[0];
+    if (rated.length === 1) return `Only one rated game shown for ${team} ${who()}.`;
+    const best = leaders[0], rate = g => `${pct(g.metrics[key])} against ${g.opp}`;
+    if (best.metrics[key].adj) {
+      const {likely} = best.metrics[key].adj, all = positions[role];
+      if (leaders.length > 1) return `<b>Same rating</b> ${leaders.map(matchupDate).join(' · ')}. ${all} rate ${pct(best.metrics[key])} (${likely}).`;
+      const rival = game !== best && game.metrics[key] ? game : rated[1];
+      const call = model.call(role, key === 'fp' ? scoring.weights : key, best.opp, rival.opp);
+      // A stat explains a pick with the larger gap. Any other pick leads by its label.
+      const [a, b] = [best, rival].map(g => g.metrics[key]), driver = key === 'fp' ? drivers(best, rival).find(x => x.delta > 0) : null;
+      const why = a.adj.lift < b.adj.lift ? ` Picks go by label before size: ${a.tier} against ${best.opp}, ${b.tier} against ${rival.opp}.` : driver ? ' ' + driver.text + '.' : '';
+      return `<b>${call ? call.text + ' · ' : ''}${matchupDate(best)}</b> ${all} rate ${rate(best)} (${likely}) and ${rate(rival)} on ${day(rival.date)}.${why}${call?.note ? ' ' + call.note : ''}`;
+    }
     if (leaders.length > 1) {
       return `<b>Tied for most ${abbr} allowed</b> ${leaders.map(matchupDate).join(' · ')} at ${amount(best.metrics[key].v, key)} ${abbr} per game.`;
     }
     const rival = game !== best && game.metrics[key] ? game : rated[1];
     const gap = best.metrics[key].v - rival.metrics[key].v;
-    if (gap <= positionPrecision(key,scoring.weights) + 1e-8) {
-      return `<b>Close call</b> ${matchupDate(best)} and ${matchupDate(rival)} differ by ${gap < .005 ? 'less than 0.01' : gap.toFixed(2)} ${abbr}. The gap is within the rounding of the position totals.`;
+    if (gap <= closeGap(key,scoring.weights) + 1e-8) {
+      return `<b>Close call</b> ${matchupDate(best)} and ${matchupDate(rival)} differ by ${gap < .005 ? 'less than 0.01' : gap.toFixed(2)} ${abbr} per game.`;
     }
     const driver = key === 'fp' && gap >= .005 ? drivers(best, rival).find(x => x.delta > 0) : null;
     const below = best.metrics[key].lift <= 0 ? ' All rated games are at or below average.' : '';
@@ -253,8 +282,9 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
   }
 
   function week(plan, games, key) {
-    const rated = games.filter(g => g.metrics[key]).sort((a, b) => b.metrics[key].v - a.metrics[key].v);
-    const leaders = rated.filter(g => g.metrics[key].v === rated[0].metrics[key].v);
+    const order = g => g.metrics[key].adj ? scout.worth(g.metrics[key]) : g.metrics[key].v;
+    const rated = games.filter(g => g.metrics[key]).sort((a, b) => order(b) - order(a));
+    const leaders = rated.filter(g => order(g) === order(rated[0]));
     const dates = Array.from({length: 7}, (_, i) => shift(plan.weekStart, i));
     const days = dates.map(d => {
       const g = games.find(x => x.date === d);
@@ -264,12 +294,12 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
         return `<div class="${known ? 'ct-off' : 'ct-unknown'}">${label}<span>${known ? 'Off' : 'No data'}</span></div>`;
       }
       const metric = g.metrics[key], best = leaders.includes(g) && rated.length > 1;
-      const title = `${dateLabel(d)} · ${team} ${vs(g)} · ${tip(g.time)} · ${role} ${metrics[key][0]} ${metric ? pct(metric) : 'unrated'}${best ? ' · Highest allowance shown' : ''}`;
+      const title = `${dateLabel(d)} · ${team} ${vs(g)} · ${tip(g.time)} · ${one[role]} ${metrics[key][0]} ${metric ? pct(metric) + (metric.adj ? ' adjusted' : '') : 'unrated'}${best ? metric.adj ? ' · Best rating shown' : ' · Highest allowance shown' : ''}`;
       return `<button type="button" data-court="date-${d}" aria-pressed="${g === game}" title="${title}" aria-label="${title}">
         ${label}<span>${mark(g.opp)}${vs(g)}</span><b class="${tone(metric)}">${pct(metric)}</b></button>`;
     }).join('');
     return `<section class="ct-week">
-      <div class="ct-range"><h2>${team} ${role} · ${metrics[key][0]} <span>${monthDay(plan.weekStart)} – ${monthDay(plan.weekEnd)} ET</span></h2>
+      <div class="ct-range"><h2>${team} ${who()} · ${metrics[key][0]} <span>${monthDay(plan.weekStart)} – ${monthDay(plan.weekEnd)} ET</span></h2>
       <p>${plan.truncated ? 'Partial week · ' : ''}${plan.dates.length} of 7 days covered · ${games.length} game${games.length === 1 ? '' : 's'}</p></div>
       <div class="ct-days" role="group" aria-label="Compare games from Monday through Sunday">${days}</div>
       ${games.length ? `<p class="ct-compare">${comparison(rated, leaders, key)}</p>` : ''}
@@ -302,14 +332,14 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
       const first = schedule.find(d => d >= date && data.games[d].length) || schedule.findLast(d => data.games[d].length);
       team = data.games[first]?.[0]?.[1] || teams[0];
     }
-    const plan = planner.plan(roles.map(pos => ({team, pos})), date, 7, key, {weights: scoring.weights, fullWeek: true, rosterOnly: true});
+    const plan = planner.plan(groups.map(pos => ({team, pos})), date, 7, key, {weights: scoring.weights, fullWeek: true, rosterOnly: true});
     const rows = Object.fromEntries(plan.rows.map(r => [r.player.pos, r.games]));
     // Keep the global date when browsing an off-day. Label the adjacent fixture explicitly.
-    const i = rows.PG.findIndex(g => g.date >= date);
-    const index = i < 0 ? rows.PG.length - 1 : i;
+    const i = rows.C.findIndex(g => g.date >= date);
+    const index = i < 0 ? rows.C.length - 1 : i;
     if (!role) {
-      const lift = p => rows[p][index]?.metrics[key]?.lift ?? -Infinity;
-      role = roles.reduce((a, b) => lift(b) > lift(a) ? b : a);
+      const lift = p => { const metric = rows[p][index]?.metrics[key]; return metric ? lifted(metric) : -Infinity; };
+      role = groups.reduce((a, b) => lift(b) > lift(a) ? b : a);
     }
     game = rows[role][index];
     const fallback = game && game.date !== date
@@ -321,10 +351,9 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
       ? `<div class="ct-panel" style="--ct-team:${data.teams[team][2]}">${floor(rows, key)}${detail(key, category, shares, rank)}${shareChart(category, shares[category])}</div>` : empty(plan);
     body.innerHTML = `${controls(key)}${fallback ? `<p class="ct-fallback">${fallback}</p>` : ''}
       ${selection}${week(plan, rows[role], key)}
-      <p class="ct-foot">Season averages combine everyone at each position. Individual minutes and scores are unknown.
-        Position sample size unknown. Source totals are rounded to 0.1 per game. #1 allows the most of 30 defenses.
+      <p class="ct-foot">${data.dv ? `Season averages add up ESPN’s lines for all opposing guards, forwards or centers through ${monthDay(data.positionDate)}.` : 'No position numbers in this edition.'}${model ? ' Adjusted gaps remove the offenses each defense faced and home court.' : ''} #1 allows the most of 30 defenses.
         ${scoring.weights ? 'FP uses the selected weights for available stats only.' : 'Choose a points format in Fantasy to enable FP.'}</p>`;
-    if (live) live.textContent = game ? `${fallback} ${team} ${positions[role]}, ${vs(game)}. ${metrics[key][1]} ${game.metrics[key] ? pct(game.metrics[key]) + ' vs. league average. ' + rank.join(', ') : 'unrated'}.`
+    if (live) live.textContent = game ? `${fallback} ${team} ${who()}, ${vs(game)}. ${metrics[key][1]} ${game.metrics[key] ? pct(game.metrics[key]) + (model ? ' adjusted. ' : ' vs. league average. ') + rank.join(', ') : 'unrated'}.`
       : `No games shown for ${team}.`;
   }
 
@@ -358,11 +387,14 @@ function createCourtBoard(host, data, scout, {logos = {}, onDate, onScoring} = {
       selected = action.slice(7);
       if (selected !== 'fp') compareStat = selected;
       update(action);
-    } else if (/^(role|share)-/.test(action) && roles.includes(action.split('-')[1])) {
+    } else if (action.startsWith('role-') && groups.includes(action.slice(5))) {
+      role = action.slice(5);
+      update(action);
+    } else if (action.startsWith('share-') && groups.includes(action.slice(6))) {
       // An FP comparison can auto-select a different category for each role.
       // Clicking a share explicitly requests the category the visitor saw.
-      if (action.startsWith('share-') && selected === 'fp' && scoring.weights && game) compareStat = counterpart(selected);
-      role = action.split('-')[1];
+      if (selected === 'fp' && scoring.weights && game) compareStat = counterpart(selected);
+      role = action.slice(6);
       update(action);
     }
   });

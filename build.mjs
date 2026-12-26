@@ -2,33 +2,61 @@ import {readFileSync as read, writeFileSync as write} from "node:fs";
 import {pathToFileURL} from 'node:url';
 import {validateSchedule} from './refresh-schedule.mjs';
 import {validateHistory,warning} from './refresh-history.mjs';
-import {validatePositions} from './refresh-positions.mjs';
 import {teamRates} from './final-box.mjs';
-import {groupRows,logCoverage,validatePlayerLog} from './player-log.mjs';
+import {groupRows,logCoverage,positionTable,starterRows,validatePlayerLog} from './player-log.mjs';
 import {scorecard,walkForward} from './model.mjs';
+import {matchupModel,rateMatchups,withRatings} from './ratings.mjs';
 import assert from "node:assert/strict";
-// Form's ratings report card. It needs a player log with history's cutoff,
-// only history's games, at least 98% of them and every one exact; cov says how
-// many of history's games are logged. Anything else hides the card and never
-// stops the build. Only the build command reports why, so test runs add no
-// duplicate annotations.
-function reportCard(history,file,warn){
+const espn='https://www.espn.com/nba/scoreboard';
+// Everything that needs the player log. Position numbers use its verified games and keep a
+// cutoff of their own. Form's ratings report card and the opponent-adjusted ratings need
+// history's cutoff, only history's games, at least 98% of them and every one exact; cov
+// says how many of history's games are logged. Anything less hides the card and pauses the
+// ratings, so the page follows its older rules. A failure in the ratings alone keeps the
+// card. None of this ever stops the build. Only the build command reports why, so test
+// runs add no duplicate annotations.
+function playerData(history,file,warn,rateGames){
+  const fits=(name,x,limit)=>{
+    // JSON would turn NaN and Infinity into null without a word.
+    const size=JSON.stringify(x,(k,v)=>{
+      assert.ok(typeof v!=='number' || Number.isFinite(v),name+' holds a number that is not finite');
+      return v;
+    }).length;
+    assert.ok(size<=limit,name+' is '+size+' characters, over the '+limit+' limit');
+    return x;
+  };
+  const without=(what,e)=>warn(warning(what+' ('+(e?.message??e)+').'));
+  let log, positions, rows, results, scores;
   try{
-    const log=validatePlayerLog(JSON.parse(read(file,'utf8')),history,{coverage:true});
-    const base=scorecard(walkForward(groupRows(history,log),{through:history.through}));
-    assert.ok(base!==null,'fewer than two complete test weeks');
-    const card={...base,cov:logCoverage(log,history)};
-    const size=JSON.stringify(card).length;
-    assert.ok(size<=3072,'scorecard is '+size+' characters, over the 3072 limit');
-    return card;
+    log=JSON.parse(read(file,'utf8'));
+    const {through,data}=positionTable(log,history);
+    positions={dv:data,positionDate:through};
   }catch(e){
-    warn(warning('Ratings report card hidden ('+(e?.message??e)+').'));
-    return null;
+    without('Position numbers and ratings report card hidden and matchup model paused',e);
+    return {dv:null,positionDate:null,scorecard:null,model:null};
+  }
+  try{
+    validatePlayerLog(log,history,{coverage:true});
+    rows=groupRows(history,log);
+    results=walkForward(rows,{through:history.through});
+    const base=scorecard(results);
+    assert.ok(base!==null,'fewer than two complete test weeks');
+    scores=fits('scorecard',{...base,cov:logCoverage(log,history)},3072);
+  }catch(e){
+    without('Ratings report card hidden and matchup model paused',e);
+    return {...positions,scorecard:null,model:null};
+  }
+  try{
+    const rated=rateGames(rows,starterRows(history,log),results);
+    return {...positions,scorecard:fits('scorecard',withRatings(scores,rated),3072),model:fits('model',matchupModel(rated),15360)};
+  }catch(e){
+    without('Matchup model paused',e);
+    return {...positions,scorecard:scores,model:null};
   }
 }
 // Tests that rely on exact December 19 rankings use the original bundled calendar.
 // Each source keeps its own cutoff, including the dated tracking/PPP snapshot.
-export function assembleData({fixture=false,playerLog='player-log.json',warn=()=>{}}={}){
+export function assembleData({fixture=false,playerLog='player-log.json',warn=()=>{},rateGames=rateMatchups}={}){
 const data=JSON.parse(read('snapshot.json','utf8'));
 data.statsEdition=data.date;
 data.trackingDate=data.playDate=data.boxDate;
@@ -37,7 +65,6 @@ if(!fixture){
   const schedule=validateSchedule(JSON.parse(read('schedule.json','utf8')),ids);
   const history=validateHistory(JSON.parse(read('history.json','utf8')),ids);
   assert.ok(history.through < schedule.date, 'Game history must end before the ET calendar edition');
-  const positions=validatePositions(JSON.parse(read('positions-current.json','utf8')),data.teams,schedule.date);
   const rates=teamRates(history.games,ids);
   data.date=schedule.date;
   data.games=schedule.games;
@@ -45,10 +72,7 @@ if(!fixture){
   data.calendarFetchedAt=schedule.fetchedAt;
   data.history=history;
   data.boxDate=data.offDate=history.through;
-  data.dv=positions.data;
-  data.positionDate=positions.asOf;
-  const scoreboard='https://www.espn.com/nba/scoreboard';
-  data.sources={positions:positions.source,attack:{pm:scoreboard},box:scoreboard};
+  data.sources={positions:espn,attack:{pm:espn},box:espn};
   data.off={};data.off10={};data.off5={};
   for(const id of ids){
     const {attack,defense,gp}=rates[id];
@@ -56,26 +80,22 @@ if(!fixture){
     data.box[id].gp=gp;
     // Retain tracking sample n and the six defender-distance columns.
     defense.forEach((line,i)=>Object.assign(data.box[id].windows[i],line));
-    const pg=data.dv[id].PG;
-    data.pos[id]={pg:pg.ast,pg3:pg.pm,pgpts:pg.pts,pgto:pg.tov};
-    for(const [role,line] of Object.entries(data.dv[id]))data.pos[id]['reb'+role.toLowerCase()]=line.reb;
   }
-  data.scorecard=reportCard(history,playerLog,warn);
+  Object.assign(data,playerData(history,playerLog,warn,rateGames));
 }else{
   const positions=JSON.parse(read('position.json','utf8'));
   const offense=JSON.parse(read('offense.json','utf8'));
   const recent=JSON.parse(read('offense_splits.json','utf8'));
-  assert.equal(positions.asOf,data.positionDate);
   assert.equal(offense.asOf,data.boxDate);
   assert.equal(recent.asOf,data.boxDate);
-  Object.assign(data,{dv:positions.data,off:offense.data,off10:recent.last10,off5:recent.last5,
-    offDate:offense.asOf, sources:{positions:positions.source,attack:offense.sources}, scorecard:null});
+  Object.assign(data,{dv:positions.data,positionDate:positions.through,off:offense.data,off10:recent.last10,off5:recent.last5,
+    offDate:offense.asOf, sources:{positions:espn,attack:offense.sources}, scorecard:null,model:null});
 }
 return data;
 }
 export function assemble(options={}){
 const data=assembleData(options);
-const {teams,games,box,pos}=data, ids=Object.keys(teams);
+const {teams,games,box}=data, ids=Object.keys(teams);
 assert.equal(ids.length,30);
 const marks=JSON.parse(read('logos.json','utf8'));
 const logos={};
@@ -84,13 +104,6 @@ for(const id of ids){
   assert.ok(raw.toString().includes('<svg')&&!/<script|javascript:|onload=/.test(raw.toString()));
   logos[id]='data:image/svg+xml;base64,'+raw.toString('base64');
   const d=box[id]; assert.ok(d.gp>0 && d.ng>0 && d.ng<=d.gp);
-  assert.ok(typeof pos[id].pg==='number'&&pos[id].pg>0);
-  for(const p of ['PG','SG','SF','PF','C']){
-    const line=data.dv[id][p];
-    for(const key of ['pts','reb','ast','pm','stl','blk','tov']) assert.ok(Number.isFinite(line[key])&&line[key]>=0);
-    assert.equal(line.reb,pos[id]['reb'+p.toLowerCase()]);
-  }
-  assert.equal(data.dv[id].PG.ast,pos[id].pg);
   for(const f of [data.off,data.off10,data.off5]){
     assert.ok(f[id].pm<=f[id].pa&&f[id].or<=f[id].reb);
     for(const key of ['pm','pa','pct','reb','or','pts','ast']) assert.ok(Number.isFinite(f[id][key])&&f[id][key]>=0)
@@ -118,7 +131,7 @@ const assets=files=>files.map(file=>read(file,'utf8')).join('\n');
 const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css','sleeper.css']))
 .replace('/*PAYLOAD*/',()=>embed(data)).replace('/*LOGOS*/',()=>embed(logos))
 .replace('/*ENGINE*/',()=>read('engine.js','utf8'))
-.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['roster-import.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
+.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['model-runtime.js','roster-import.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
 .replace('/*APP*/',()=>read('app.js','utf8'));
 return final;
 }

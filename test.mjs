@@ -176,7 +176,7 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00', payload=sour
     assert.deepEqual(parsed.map(r=>r[5]),rows().map(names));
     return parsed.map(r=>Object.fromEntries(columns.map((k,i)=>[k,r[i]])));
   }
-  return {$,rows,button,click,select,verify,sorted,appState,exportRows,
+  return {$,rows,button,click,select,verify,sorted,appState,exportRows,latestCsv:()=>csvBlob.text(),
     follow:hash=>{address.hash=hash;heard.hashchange()},
     setRole:p=>click('positions','position',p),
     setWin:w=>click('windows','w',w),
@@ -189,6 +189,45 @@ function boot(storage=new Map(), clock='2026-12-19T16:00:00-05:00', payload=sour
     pin:t=>click('tableBox','pin',t)
   };
 }
+
+test('linked planner shows distinct player FP, expanded weights and CSV columns while waivers stay grouped',async()=>{
+  const date=Object.keys(source.games).find(d=>source.games[d].length),team=source.games[date][0][0];
+  const stats={pts:100,ast:20,reb:40,pm:4,stl:2,blk:1,tov:5,oreb:12,dd:2,td:1,tf:1,ff:0};
+  const make=(name,pts)=>({name,team,group:'G',n:5,min:150,recent:[30,30,30],last:source.boxDate,
+    splits:5,splitMin:150,foulGames:5,totals:{...stats,pts}});
+  const payload={...source,playerForm:{season:2027,through:source.boxDate,foulDate:source.boxDate,
+    splitKeys:['oreb'],players:[make('Green',100),make('Blue',50)]}};
+  const scoring={weights:{pts:.75,reb:1,ast:1,pm:0,stl:1,blk:1,tov:-1},extra:{oreb:1,dd:2,td:4,tf:-2,ff:-2},excluded:[]};
+  const link={label:'Roster',name:'League',owner:'123456789012',member:'123456789012',rosterId:1,leagueId:'222222222222',
+    season:'2026',selected:true,mode:'sleeper',syncedAt:1,directoryAt:1,scoring,missing:[],
+    players:['Green','Blue','Reserved'].map((name,i)=>({pid:String(i+1),name,team,pos:'PG',positions:['PG'],slot:i===2?'IR':'Starter'}))};
+  const storage=new Map([['scoutboard.sleeper.v1',JSON.stringify(link)]]);
+  const b=boot(storage,date+'T05:00:00Z',payload);
+  b.setScope('fantasy');
+  b.select('date',date);
+  const host=b.$('fantasy');
+  host.querySelector=()=>null;
+  const press=dataset=>{b.$('fy-modal').querySelector=()=>null;host.slots.click({target:{closest:()=>({dataset})}})};
+  press({f:'days',v:'1'});b.verify();
+  assert.match(host.innerHTML,/Player projections/);
+  assert.doesNotMatch(host.innerHTML,/Reserved/);
+  assert.match(host.innerHTML,/Combined position totals/);
+  const cells=[...host.innerHTML.matchAll(/class="fy-game fy-player [^"]+"[^>]*aria-label="([^"]+)"/g)];
+  assert.equal(cells.length,2);
+  assert.match(cells[0][1],/Green.+30\.2 projected FP/);
+  assert.match(cells[1][1],/Blue.+22\.7 projected FP/);
+  press({f:'game',v:'0',date});
+  const detail=b.$('fy-modal').innerHTML;
+  assert.match(detail,/Projected fantasy points/);
+  assert.match(detail,/Offensive rebounds/);assert.match(detail,/Technical fouls/);
+  assert.match(detail,/Position totals · all players combined/);
+  assert.doesNotMatch(detail,/undefined|NaN|Infinity/);
+  press({f:'cancel'});b.$('export').click();
+  const [header,...lines]=(await b.latestCsv()).split('\r\n').map(x=>x.slice(1,-1).split('","'));
+  assert.ok(lines.every(x=>x.length===header.length));
+  assert.equal(lines[0][header.indexOf('Player FP')],'30.200');
+  assert.ok(lines.filter(row=>row[0]==='Waivers').every(row=>row[header.indexOf('Player FP')]===''));
+});
 
 test('current release renders three independent views and preserves the selected date',()=>{
   const real=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');

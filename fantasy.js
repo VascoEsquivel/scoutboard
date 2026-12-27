@@ -1,4 +1,4 @@
-// Roster contents live only in this browser. Every game is evaluated at the position level.
+// The roster, scoring and individual projections stay in this browser.
 let fantasyPage;
 function renderFantasy(){
   fantasyPage??=fantasyManager();
@@ -85,9 +85,18 @@ function fantasyManager(){
     return `<div class="fy-overview"><div><h2>${linked?esc(linked.label):"My roster"} <span class="fy-count">${count}</span></h2>${note}</div>
       <div class="fy-totals">${[[played,'With games'],[games.length,sync.format().weekly?'Weekly picks':'Player games'],[games.filter(g=>g.metric?.tier==='Target').length,'Targets'],[games.filter(g=>g.metric?.tier==='Tough').length,'Tough']].map(([n,text])=>`<div><b>${n}</b>${text}</div>`).join('')}</div>${linked?"":actions}</div>`;
   }
+  const projected=()=>!!plan.rows[0]?.individual;
+  const fpText=s=>s.value.toFixed(1)+(s.partial?'*':'');
+  const signed=v=>(v>0?'+':'')+v.toFixed(2);
   function priority(){
     const r=plan.rows[0],g=r?.best,a=g?.metric;
     if(!r)return '';
+    if(r.individual){
+      const s=g?.projection;
+      const reason=plan.rows.flatMap(row=>row.games).find(o=>!o.projection.past)?.projection.reason;
+      if(!s)return `<p class="fy-priority">${ico('target')}${esc(reason||'No future games in this window. Select a later date.')}</p>`;
+      return `<p class="fy-priority">${ico('target')}<span><b>${esc(r.player.name)} · ${fpText(s)} FP</b> ${gameAt(g)} on ${dateText(g.date,true)} · ${s.minutes.toFixed(1)} projected minutes. Select a game to see the calculation.</span></p>`;
+    }
     if(!a)return D.dv?'<p class="fy-priority">No rated matchups for your roster in this window. Change the date or check the waiver targets below.</p>':'';
     const p=r.player;
     const copy=a.tier==='Target'||a.tier==='Watch'?
@@ -100,6 +109,12 @@ function fantasyManager(){
   function gameCell(g,idx,d){
     if(!g)return `<span class="fy-off" data-day="${day(d)}" aria-label="${dateText(d,true)}, off day">–</span>`;
     const a=g.metric;
+    if(g.projection){
+      const s=g.projection,p=rows[idx].player,ok=Number.isFinite(s.value),pick=sync.format().weekly&&g.counted;
+      const desc=esc(`${p.name}, ${dateText(d,true)}, ${gameAt(g)}, ${time(g.time)} ET. ${pick?'Top remaining forecast this week. ':''}${ok?`${fpText(s)} projected FP over ${s.minutes.toFixed(1)} minutes.${s.partial?' Partial scoring.':''}` :s.reason}`);
+      return `<button class="fy-game fy-player ${s.past?'fy-past':ok&&a?a.tier.toLowerCase():'neutral'}${pick?' fy-weekly':''}" data-f="game" data-v="${idx}" data-date="${d}" data-day="${day(d)}" title="${desc}" aria-label="${desc}">
+        <b><small>${g.home?'vs':'@'} </small>${g.opp}${g.backToBack?'<sup>²</sup>':''}</b><span>${ok?`<strong>${fpText(s)}</strong> <small>FP</small>`:s.past?'Past':'—'}</span></button>`;
+    }
     const desc=`${dateText(d,true)}, ${gameAt(g)}, ${time(g.time)} ET${g.backToBack?', back-to-back':''}. ${a?a.adj?`${adjNote(a)}. Raw allowance ${number(a)} ${m[key][0]} to ${roles[a.p].toLowerCase()}, #${a.rank}. ${a.adj.label}`:`${number(a)} ${m[key][0]} allowed to ${roles[a.p].toLowerCase()}, #${a.rank}, ${a.tier}`:'Unrated'}. See all categories.`;
     const pick=sync.format().weekly&&g.counted;
     const label=pick?(g.call?'Pick of the games shown this week. '+callText(g)+'. ':g.closeCall?g.closeCall+' among the games shown. ':plan.weekStart&&!plan.truncated?'Best matchup this week. ':'Best matchup among games shown for this week. '):'';
@@ -117,22 +132,31 @@ function fantasyManager(){
     return `<div class="fy-roles" role="group" aria-label="Matchup role for ${esc(p.name)}">
       <span>Matchup role</span>${options.join('')}</div>`;
   }
+  function forecastPick(r,idx){
+    const g=r.best,s=g?.projection;
+    if(!g)return `<span class="fy-none">${!r.games.length?'No games':r.games.every(g=>g.projection.past)?'No games left':'No estimate'}</span>`;
+    return `<button class="fy-strong fy-forecast" data-f="game" data-v="${idx}" data-date="${g.date}">
+      <span><b>${day(g.date)} ${gameAt(g)}</b> <strong>${fpText(s)} FP</strong></span>
+      <span>${s.minutes.toFixed(1)} min · ${s.n} GP</span>
+      ${s.stale||s.small||s.partial?`<span class="fy-check">${s.stale?'Check status':s.small?'Small sample':'Partial score'}</span>`:''}</button>`;
+  }
   function calendar(list,waivers){
     const header=plan.dates.map(d=>`<span><b>${day(d)}</b> ${+d.slice(-2)}</span>`).join('');
     return `<div class="fy-calendar" style="--days:${plan.dates.length}">
-      <div class="fy-columns fy-grid"><span>${waivers?'Team · Position':'Player'}</span><span>GP</span><div class="fy-days">${header}</div><span>Best ${m[key][0]} matchup</span></div>
+      <div class="fy-columns fy-grid"><span>${waivers?'Team · Position':'Player'}</span><span>GP</span><div class="fy-days">${header}</div><span>${list[0]?.individual?'Top projection':`Best ${m[key][0]} matchup`}</span></div>
       ${list.map(r=>{
         const p=r.player,g=r.best,a=g?.metric,idx=rows.push(r)-1;
         const teamName=waivers?`${nick(p.team)} <em>${p.pos}</em>`:esc(p.name);
         const linked=sync.current();
         const action=linked?(g?'inspect':'sl-manage'):waivers?'pick':'edit';
         const games=plan.dates.map(d=>gameCell(r.games.find(o=>o.date===d),idx,d)).join('');
+        const status=p.status?`<small class="fy-check">${esc(p.status)} · Sleeper</small>`:'';
         return `<article class="fy-grid fy-entry">
           <button class="fy-name" data-f="${action}" data-v="${idx}" title="${linked?(g?'View best matchup':'View roster'):waivers?'Add a player from '+full(p.team):'Edit '+esc(p.name)}">
-            ${logo(p.team)}<span><b>${teamName}</b><small>${linked?(waivers?"View matchup":p.team+" / "+p.pos+" / "+p.slot):waivers?"+ Add player":p.team+" / "+p.pos+" / Edit"}</small></span></button>
+            ${logo(p.team)}<span><b>${teamName}</b><small>${linked?(waivers?"View matchup":p.team+" / "+p.pos+" / "+p.slot):waivers?"+ Add player":p.team+" / "+p.pos+" / Edit"}</small>${status}</span></button>
           <span class="fy-gp">${r.games.length}<small> GP</small></span>
           <div class="fy-days">${games}</div>
-          ${a?`<button class="fy-strong" data-f="game" data-v="${idx}" data-date="${g.date}">
+          ${r.individual?forecastPick(r,idx):a?`<button class="fy-strong" data-f="game" data-v="${idx}" data-date="${g.date}">
             ${g.closeCall?'<span class="fy-close">'+g.closeCall+'</span>':tier(a)}${a.adj?`<span><b>${day(g.date)} ${gameAt(g)}</b> <strong class="${a.tier.toLowerCase()}">${a.adj.text}</strong></span><span>${a.adj.likely.replace(/^./,c=>c.toUpperCase())}</span>${g.call?`<span class="fy-call">${callText(g)}</span>`:''}`:`<span><b>${day(g.date)} ${gameAt(g)}</b> · #${a.rank}</span><span>${number(a)} ${m[key][0]} <strong class="${a.tier.toLowerCase()}">${lift(a)}</strong></span>`}</button>`:`<span class="fy-none">${r.games.length?'No split':'No games'}</span>`}
           ${roleSwitcher(r)}
         </article>`;
@@ -146,13 +170,14 @@ function fantasyManager(){
     const custom=sync.current()?.mode;
     const options=Object.entries(formats.presets).map(([id,fmt])=>`<option value="${id}" ${!custom&&id===formats.id?'selected':''}>${fmt.name}</option>`);
     const f=sync.format();
+    if(sync.current()&&!sync.current().scoring)return `<p class="fy-cutoff">${f.summary}</p>`;
     return `<section class="fy-format" aria-label="League scoring">
       <label for="fy-format">Scoring format</label>
       <div class="fy-dropdown"><select id="fy-format">
         <optgroup label="Points leagues">${sync.current()?.scoring?`<option value="linked" ${custom?"selected":""}>${custom?f.name:"Sleeper league · "+(sync.leagueMode()==="gamepick"?"Game Pick":"Lock-In")}</option>`:""}${options.slice(0,7).join('')}</optgroup>
         <optgroup label="Category leagues">${options.slice(7).join('')}</optgroup>
       </select>${ico('chev')}</div>
-      <p>${f.summary}</p>
+      <p>${f.localOverride?'Local scoring selected. Choose Sleeper league for player projections.':f.summary}</p>
       <button class="plain" data-f="rules">${ico(f.weights?'filter':'help')}${custom?'League settings':f.weights?'Edit weights':'Format guide'}</button>
     </section>`;
   }
@@ -164,7 +189,7 @@ function fantasyManager(){
        <div class="fy-weights">${formats.keys.map(k=>`<label>${m[k][0]}<input type="number" required step="any" id="weight-${k}" min="${k==='tov'?-100:0}" max="${k==='tov'?0:100}" value="${f.weights[k]}"></label>`).join('')}</div>
        <label>Games included<select id="fy-week"><option value="one" ${f.weekly?'selected':''}>One per player each week</option><option value="all" ${!f.weekly?'selected':''}>All active games</option></select></label>
        <section class="fy-preview" aria-label="Weekly scoring preview" id="fy-preview" aria-live="polite" aria-atomic="true"></section>
-       <p>FP combines all opposing guards, forwards or centers. Include any extra three-point bonus under 3PM. Individual bonuses, fouls and shooting adjustments are excluded.</p>
+       <p>Include any extra three-point bonus under 3PM. These local settings cover seven stats. Use league scoring on a connected Sleeper team to include bonuses and fouls.</p>
        <p>Save updates the custom preset on this device. The original presets stay available.</p>
        <div role="alert"></div>
        <div class="fy-bar"><button class="soft" type="button" data-f="cancel">Cancel</button><button class="solid" type="submit">Save custom scoring</button></div></form>`:
@@ -172,9 +197,14 @@ function fantasyManager(){
     if(f.weights)updatePreview();
   }
   const scoreInputs=()=>Object.fromEntries(formats.keys.map(k=>[k,$('weight-'+k).valueAsNumber]));
+  function tipClock(){
+    const now=new Date(),timeZone='America/New_York';
+    return {day:new Intl.DateTimeFormat('sv-SE',{timeZone}).format(now),
+      time:new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now)};
+  }
   function updatePreview(){
     const draft=formats.draft(scoreInputs(),$('fy-week').value==='one');
-    const current=sync.format();
+    const current={...sync.format(),clock:tipClock()};
     const panel=$('fy-preview');
     const note=text=>panel.innerHTML=`<strong>Weekly FP preview</strong><p>${text}</p>`;
     if(!draft)return note('Enter all seven weights from 0 to 100, with at least one positive value. Turnovers range from −100 to 0.');
@@ -187,7 +217,7 @@ function fantasyManager(){
     const title=checked?`${changes.length} of ${checked} weekly FP picks change`:'No weekly picks to compare';
     const warnings=[];
     if(truncated)warnings.push(`Only ${dates.length} of 7 days covered. Comparing available games only.`);
-    if(unrated.length)warnings.push(`Skipped ${names(unrated)}. Both settings need all 30 defenses and a positive position average.`);
+    if(unrated.length)warnings.push(D.playerForm?'Skipped players without a remaining estimate under both settings.':`Skipped ${names(unrated)}. Both settings need all 30 defenses and a positive position average.`);
     if(changes.some(x=>x.prior.closeCall||x.next.closeCall))warnings.push('Ties highlight the earlier game.');
     const pick=g=>`${day(g.date)} ${gameAt(g)}${g.closeCall?' ('+g.closeCall+')':''}`;
     const rows=changes.map(({player,prior,next,driver,labels})=>{
@@ -196,7 +226,7 @@ function fantasyManager(){
       return `<li><b>${esc(player.name)} · ${player.team} ${player.pos}</b>
         <div>${pick(prior)} → <strong>${pick(next)}</strong></div>${reason}</li>`;
     });
-    panel.innerHTML=`<strong>${title}</strong><p>${dateText(weekStart)} – ${dateText(weekEnd)} ET · Includes earlier games</p>
+    panel.innerHTML=`<strong>${title}</strong><p>${dateText(weekStart)} – ${dateText(weekEnd)} ET · ${D.playerForm?'Upcoming games only':'Includes earlier games'}</p>
       ${rows.length?'<ul>'+rows.join('')+'</ul>':''}
       ${warnings.map(text=>`<p class="fy-caution">${text}</p>`).join('')}`;
   }
@@ -207,7 +237,8 @@ function fantasyManager(){
   function render(focus){
     const fmt=sync.format();
     const fullWeek=fmt.weekly&&useWeek&&dayCount===7;
-    plan=engine.plan(activeRoster(),state.date,dayCount,key,{...fmt,fullWeek});
+    const clock=tipClock();
+    plan=engine.plan(activeRoster(),state.date,dayCount,key,{...fmt,fullWeek,clock});
     rows=[];
     const picks=shortlist();
     const controls=picker('Fantasy stat',metrics().map(k=>tag(`<span>${m[k][1]}</span><b>${m[k][0]}</b>`,'stat',k,k===key)))+
@@ -220,22 +251,25 @@ function fantasyManager(){
       <span>² Second night of a back-to-back</span></div>`;
     const sharing='ESPN’s box scores list only guards, forwards and centers, so PG and SG share one number, and so do SF and PF.';
     const help=E.model?`<p class="fy-explain">Each game shows the gap adjusted for opponents, then the raw ${m[key][0]} allowed to that position per game. “Likely real” is the chance that the gap has the sign shown.${!fmt.weekly?'':key!=='fp'?' Pick chances cover fantasy points only, so these picks read Toss-up.':` Edge means a typical starter does better in the pick than in the next best game at least 60% of the time, Lean 55%, Toss-up less.${E.model.picks?'':' Pick chances are still under review, so every pick reads Toss-up.'}`} ${sharing} Select a matchup for all six categories.</p>`:!D.dv?'':`<p class="fy-explain">Each game shows opponent rank and ${m[key][0]} allowed to that position per game. #1 allows the most. Percentages compare to the 30-team average. ${sharing} Select a matchup for all six categories.</p>`;
+    const individual=projected();
+    const missing=[...new Set(plan.rows.flatMap(r=>r.best?.projection?.missing||[]))];
+    const playerHelp=individual?`<p class="fy-explain">Projected FP assumes the player plays. Minutes blend the season (60%) with the last three appearances (40%). Colors describe the opponent at the selected position. Select any game for the stat breakdown. ${D.playerForm?'Box scores through '+dateText(D.boxDate)+'.':''} ${missing.length?'* Missing '+esc(missing.map(playerRuleLabel).join(', '))+'.':''}</p>`:'';
     const scope=fullWeek?`${dateText(plan.weekStart,true)} to ${dateText(plan.weekEnd,true)} ET. Includes earlier games.`:'Each week is limited to the dates shown.';
-    const weekly=fmt.weekly?`<p class="fy-weeknote"><i></i> ${scope} Best ${m[key][0]} matchup per player among games shown each week. ${(sync.current()?.mode||formats.mode)==='sleeper'?'Check starter eligibility and lock in Sleeper before the next tip.':''}</p>`:'';
-    const unavailable=key==='fp'&&D.dv&&plan.unratedPositions.length?`<p class="fy-cutoff">FP unavailable for ${names(plan.unratedPositions)}. Ratings need complete data and a positive league average. Adjust the weights to reduce the turnover penalty.</p>`:'';
+    const weekly=individual?`<p class="fy-weeknote"><i></i> <b>Player projections</b> · ${fmt.weekly?'One top remaining game per player per week. ':'Upcoming games only. '} ${fmt.leagueRules?'Check availability and locks in Sleeper.':''}</p>`:fmt.weekly?`<p class="fy-weeknote"><i></i> ${scope} Best ${m[key][0]} matchup per player among games shown each week. ${(sync.current()?.mode||formats.mode)==='sleeper'?'Check starter eligibility and lock in Sleeper before the next tip.':''}</p>`:'';
+    const unavailable=key==='fp'&&D.dv&&plan.unratedPositions.length?`<p class="fy-cutoff">Position FP unavailable for ${names(plan.unratedPositions)}. Ratings need complete data and a positive league average. Adjust the weights to reduce the turnover penalty.</p>`:'';
     host.innerHTML=`${sync.banner()}${scoringBar()}<div class="fy-controls">${controls}</div>${warns}${unavailable}${weekly}
-      <div class="fy-panel">${overview()}${activeRoster().length?priority()+legend+calendar(plan.rows,false)+help:''}</div>
+      <div class="fy-panel">${overview()}${activeRoster().length?priority()+legend+calendar(plan.rows,false)+(individual?playerHelp:help):''}</div>
       <div class="fy-panel">
         <div class="fy-stream">
           <div><h2>Waiver targets <span class="fy-count">${picks.length}</span></h2>
-          <p>Look for ${m[key][2]} from these team and position combinations. Check minutes, injuries and league availability before adding anyone.</p></div>
+          <p>${key==='fp'?'<b>Combined position totals.</b> ':''}Look for ${m[key][2]} from these team and position combinations. Check minutes, injuries and league availability before adding anyone.</p></div>
           ${picker('Waiver position',['Any',...groups].map(p=>tag(roles[p]??p,'pos',p,p===position)))}
         </div>
         ${picks.length?`${activeRoster().length?'':legend}${calendar(picks.slice(0,shown),true)}${activeRoster().length?'':help}`:
           `<div class="fy-nopicks">${D.dv?'No Target or Watch matchups here. Try another category, position or date.':'Waiver targets need position numbers, and this edition has none.'}</div>`}
         ${picks.length>5?`<button class="fy-more" data-f="more">${shown>=picks.length?'Show top 5':`Show ${Math.min(10,picks.length-shown)} more`}${ico('chev')}</button>`:''}
       </div>
-      <p class="fy-method">Ordered by Target games, Watch games, ${fmt.weekly?'':'neutral games, '}then best matchup. ${fmt.weekly?'Only the highlighted games affect this order. ':''}Totals combine all opposing guards, forwards or centers. Check minutes and availability before setting a lineup.</p>
+      <p class="fy-method">${individual?'The roster is ordered by each player’s top remaining estimate. Waiver groups are ordered by Target games, Watch games, ':'Ordered by Target games, Watch games, '} ${fmt.weekly?'':'neutral games, '}then best matchup. ${fmt.weekly?'Only the highlighted games affect this order. ':''}Position totals combine all opposing guards, forwards or centers. Check minutes and availability before setting a lineup.</p>
       <dialog id="fy-modal" aria-labelledby="fy-title"></dialog>`;
     modal=$('fy-modal');
     if(focus)host.querySelector(focus)?.focus({preventScroll:true});
@@ -280,18 +314,49 @@ function fantasyManager(){
       <div class="fy-bar"><button class="soft" type="button" data-f="cancel">Cancel</button><button class="solid" type="submit">Add players</button></div>
     </form>`);
   }
+  function playerBreakdown(g,fmt){
+    const s=g.projection;
+    if(!Number.isFinite(s.value))return `<p class="fy-check">${esc(s.reason)}</p>`;
+    const warnings=[
+      s.partial?'Partial estimate. Missing '+s.missing.map(playerRuleLabel).join(', ')+'.':'',
+      s.stale?'Last appearance on '+dateText(s.last)+'. Check availability and minutes.':'',
+      s.small?'Small sample. A change in playing time can move this estimate quickly.':'',
+      s.parts.some(x=>x.split)&&s.splits<s.n?'Verified rebound and shooting splits cover '+s.splits+' of '+s.n+' appearances.':''
+    ].filter(Boolean);
+    const cell=(label,n)=>`<div><small>${label}</small><b>${n}</b></div>`;
+    const fouls=s.parts.some(p=>p.foul);
+    const groupFP=g.metrics.fp;
+    const groupNote=groupFP?`<p class="fp-compare"><b>${number(groupFP)} FP</b> is the total ${nick(g.opp)} allow to all opposing ${roles[groupFP.p].toLowerCase()} per game under the seven base weights. It covers multiple players and does not set this player’s baseline.</p>`:'';
+    const thresholds=s.parts.some(p=>p.key==='bonus_pt_40p')&&s.parts.some(p=>p.key==='bonus_pt_50p');
+    return `<section class="fp-detail" aria-label="Player projection">
+      <div class="fp-hero"><div><small>${s.partial?'Partial estimate':'Projected fantasy points'}</small>
+      <strong>${fpText(s)} FP</strong></div><div>${s.minutes.toFixed(1)} min if active<br>${s.n} games through ${dateText(D.boxDate)}</div></div>
+      <div class="fp-math">${cell('Box score',s.base.toFixed(2))}${cell('Bonuses',signed(s.bonuses))}${cell('Fouls',signed(s.penalties))}${cell('Opponent',signed(s.adjustment))}</div>
+      ${warnings.map(w=>`<p class="fy-check">${esc(w)}</p>`).join('')}
+      <p>Minutes average ${s.season.toFixed(1)} for the season and ${s.recent.toFixed(1)} in the last three games played. The estimate weights them 60% and 40%.</p>
+      <details open><summary>How ${esc(fmt.name)} scores this game</summary>
+        <table><thead><tr><th>Stat</th><th>Estimate</th><th>Weight</th><th>FP</th></tr></thead>
+        <tbody>${s.parts.map(x=>`<tr><td>${esc(playerRuleLabel(x.key))}</td><td>${x.bonus?(100*x.amount).toFixed(1)+'%':x.amount.toFixed(2)}</td><td>× ${x.weight}</td><td>${x.fp.toFixed(2)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="3">Opponent adjustment · ${s.group}</td><td>${signed(s.adjustment)}</td></tr>
+        <tr><td colspan="3">Projected FP</td><td>${s.value.toFixed(2)}</td></tr></tfoot></table>
+        <p>Counting stats use this player’s season rates per minute. ${s.parts.some(p=>p.bonus)?'Each bonus uses the share of games that qualified. ':''}${thresholds?'A 50-point game is assumed to earn both scoring bonuses. ':''}${fouls?'Foul rates use '+s.foulGames+' games from CBS Sports through '+dateText(s.foulDate)+'. ':''}Totals use unrounded values.</p>
+      </details>
+      <p>Matchup change of ${signed(s.pct)}% on the seven base stats. We use 35% of the tested defensive gap for ${roles[s.group].toLowerCase()} (ESPN role), capped at ±3%. No change applies without a tested gap.</p>
+    </section><h3 class="fp-context">Position totals · all players combined</h3>${groupNote}`;
+  }
   function detail(r,d,idx){
     const p=r.player,g=r.games.find(g=>g.date===d);
     const fmt=sync.format();
     const who=roles[E.group(p.pos)],risk=E.value(g.opp,'tov',0,p.pos);
     const turnover=(fmt.risk||fmt.weights?.tov<0)&&risk!=null?`<p>Turnover risk · ${risk.toFixed(1)} per game for opposing ${who.toLowerCase()}. ${fmt.weights?`Each costs ${-fmt.weights.tov} FP.`:'Lower is better.'}</p>`:'';
     const adjusted=metrics().some(k=>g.metrics[k]?.adj);
-    const values=fmt.weights?`<p class="fy-formula"><b>${fmt.name}</b><br>${formats.keys.filter(k=>fmt.weights[k]).map(k=>m[k][0]+' × '+fmt.weights[k]).join(' · ')}</p>`:'';
+    const values=fmt.weights&&!g.projection?`<p class="fy-formula"><b>${fmt.name}</b><br>${formats.keys.filter(k=>fmt.weights[k]).map(k=>m[k][0]+' × '+fmt.weights[k]).join(' · ')}</p>`:'';
     dialog(`${p.team} ${gameAt(g)}`,`<div class="fy-pitch" style="--team:${hue(p.team)}">
       ${logo(p.team)}<div><h3>${esc(p.name||nick(p.team))} · ${p.name?p.pos:who}</h3>
       <p>${dateText(d,true)} · ${time(g.time)} ET${g.backToBack?' · Back-to-back':''}</p></div></div>
-      ${D.dv?`<p>What the ${nick(g.opp)} allow to all ${who.toLowerCase()}, through ${dateText(D.positionDate)}.${adjusted?' Adjusted removes the offenses they faced and home court.':' Rank and gap use all 30 defenses.'}</p>`:''}
-      ${decisionNote(r,g,fmt)}
+      ${g.projection?playerBreakdown(g,fmt):''}
+      ${D.dv&&!g.projection?.parts?`<p>What the ${nick(g.opp)} allow to all ${who.toLowerCase()}, through ${dateText(D.positionDate)}.${adjusted?' Adjusted removes the offenses they faced and home court.':' Rank and gap use all 30 defenses.'}</p>`:''}
+      ${g.projection?'':decisionNote(r,g,fmt)}
       <div class="fy-splits">
        <div>${(adjusted?['Stat','Raw','Rank','Adjusted','Likely real','Rating']:['Stat','Allowed','Rank','Avg','Gap','Rating']).map(text=>`<span>${text}</span>`).join('')}</div>
        ${metrics().map(k=>{
@@ -300,7 +365,7 @@ function fantasyManager(){
        }).join('')}
       </div>
       ${turnover}${values}
-      <p>These totals combine all opposing ${who.toLowerCase()}. ${fmt.weights?fmt.summary:''} Check the player’s role and availability before setting a lineup.</p>
+      ${g.projection?.parts?'':`<p>These totals combine all opposing ${who.toLowerCase()}. ${fmt.leagueRules?'The position table uses seven base stats.':fmt.weights?fmt.summary:''} Check the player’s role and availability before setting a lineup.</p>`}
       <div class="fy-bar"><button class="soft" data-f="cancel">Close</button>
       ${sync.current()?'<button class="plain" data-f="sl-manage">Manage team</button>':`<button class="plain" data-f="${p.name?'edit':'pick'}" data-v="${idx}">${p.name?'Edit player':`Add a ${p.team} ${one[p.pos].toLowerCase()}`}</button>`}</div>`);
   }
@@ -390,7 +455,9 @@ function fantasyManager(){
     const fmt=sync.format();
     lines[0].push('Format','Games included','Weekly highlight','FP weights','Scoring scope','Roster positions');
     if(E.model)lines[0].push('Adjusted gap %','Likely real %','Pick vs next best game');
+    if(projected())lines[0].push('Player FP','Expected minutes','Appearances','Box FP','Bonus FP','Foul FP','Matchup FP','Projection status','League extras','Player stats through');
     const breakdown=fmt.weights?formats.keys.map(k=>m[k][0]+' '+fmt.weights[k]).join(' / '):'';
+    const extras=Object.entries(fmt.leagueRules?.extra??{}).map(([k,w])=>playerRuleLabel(k)+' '+w).join(' / ');
     function push(r,group){
       const p=r.player;
       for(const g of r.games.length?r.games:[null]){
@@ -400,6 +467,12 @@ function fantasyManager(){
         lines.at(-1).push(fmt.name,fmt.weekly?'One per week':'All active games',fmt.weekly&&g?(g.counted?'Yes':'No'):'',breakdown,fmt.summary,
           group==='Roster'?(p.positions||[p.pos]).join('/'):'');
         if(E.model)lines.at(-1).push(a?.adj?.lift.toFixed(2),a?.adj?.sized?a.adj.sure:'',g?.call?.text);
+        if(projected()){
+          const s=g?.projection;
+          const status=s?.reason??(s?.partial?'Missing '+s.missing.join(', '):s?'If active':'');
+          lines.at(-1).push(s?.value?.toFixed(3),s?.minutes?.toFixed(2),s?.n,s?.base?.toFixed(3),s?.bonuses?.toFixed(3),
+            s?.penalties?.toFixed(3),s?.adjustment?.toFixed(3),status,s?extras:'',s?D.playerForm?.through:'');
+        }
       }
     }
     for(const r of plan.rows)push(r,'Roster');

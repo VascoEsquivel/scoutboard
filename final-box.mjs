@@ -93,9 +93,10 @@ export function fromSummary(g,raw){
   }
   return validateFinal(result);
 }
-// Player lines for player-log.mjs. A played line is 13 integers in lineKeys
-// order. A DNP keeps only a status code. ESPN's free text is never stored.
+// The original 13 columns never move. New lines may also carry the verified
+// offensive rebounds, field goals made and personal fouls, in that order.
 export const lineKeys=['id','min','pts','reb','ast','pm','pa','stl','blk','tov','fga','fta','starter'];
+export const extendedLength=lineKeys.length+3;
 const lineTotals=['pts','reb','ast','pm','pa','stl','blk','fga','fta'];
 const columns=['MIN','PTS','FG','3PT','FT','REB','AST','TO','STL','BLK'];
 const groups=new Set(['G','F','C']);
@@ -113,16 +114,42 @@ export function verifyLines(rows,team,label){
   assert.ok(team!==null && typeof team==='object',label+' has no team box');
   const sum=Object.fromEntries(lineKeys.map(k=>[k,0]));
   for(const row of rows){
-    assert.ok(Array.isArray(row) && row.length===lineKeys.length && row.every(natural) && row[12]<=1,
+    assert.ok(Array.isArray(row) && [lineKeys.length,extendedLength].includes(row.length) && row.every(natural) && row[12]<=1,
       label+' has a malformed player line');
     const [id,,pts,,,pm,pa,,,,fga,fta]=row;
     assert.ok(pm<=pa && pa<=fga && 3*pm<=pts && pts<=2*fga+pm+fta,'Impossible shooting line for player '+id);
+    if(row.length===extendedLength){
+      const ftm=pts-2*row[14]-pm;
+      assert.ok(row[13]<=row[3]&&row[14]>=pm&&row[14]<=fga&&ftm>=0&&ftm<=fta,
+        'Invalid rebound or shooting split for player '+id);
+    }
     for(let i=1;i<12;i++)sum[lineKeys[i]]+=row[i];
   }
   for(const k of lineTotals)assert.ok(sum[k]===team[k],label+' player totals disagree on '+k);
+  if(rows.some(r=>r.length===extendedLength)){
+    assert.ok(rows.every(r=>r.length===extendedLength)&&rows.reduce((s,r)=>s+r[13],0)===team.or,
+      label+' player offensive rebounds disagree with the team total');
+  }
   assert.ok(sum.tov<=team.tov,label+' player turnovers exceed the team total');
   assert.ok([0,1,2,3,4].some(k=>Math.abs(sum.min-240-25*k)<=5),label+' minutes add up to '+sum.min+', not a full game');
   return rows;
+}
+// A missing or inconsistent optional column must not invalidate the base box.
+// Use the same identity and totals checks when upgrading an older archived box.
+export function addSplits(rows,{labels,athletes},team){
+  try{
+    const players=new Map(athletes.filter(a=>a.didNotPlay===false).map(a=>[+a.athlete.id,a.stats]));
+    const next=rows.map(row=>{
+      const stats=players.get(row[0]);
+      const get=k=>stats[labels.indexOf(k)];
+      const [fgm,fga]=attempts(get('FG')), [ftm,fta]=attempts(get('FT')), [pm,pa]=attempts(get('3PT'));
+      const o=count(get('OREB'));
+      assert.ok(o+count(get('DREB'))===row[3]&&count(get('REB'))===row[3]&&count(get('PTS'))===row[2]&&
+        pm===row[5]&&pa===row[6]&&fga===row[10]&&fta===row[11]&&2*fgm+pm+ftm===row[2]);
+      return [...row.slice(0,lineKeys.length),o,fgm,count(get('PF'))];
+    });
+    return verifyLines(next,team,'Extended box');
+  }catch{return rows}
 }
 // final must be fromSummary(g,raw), or in reconcile() the saved verified game.
 // Returns {players:{id:[name,pos]},a,h,dnp:[[id,side,code]]} or throws.
@@ -172,6 +199,7 @@ export function playerLines(g,raw,final){
       }catch(e){throw new Error(team+' player row '+(index+1)+': '+e.message,{cause:e})}
     });
     verifyLines(lines[field],final[field],team);
+    lines[field]=addSplits(lines[field],{labels,athletes},final[field]);
   }
   return lines;
 }

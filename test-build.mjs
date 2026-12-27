@@ -92,7 +92,10 @@ test('a player log that matches history adds the report card and the ratings to 
   assert.deepEqual(data.dv,allowedIn(history.games));
   assert.equal(data.sources.positions,'https://www.espn.com/nba/scoreboard');
   const {data:plain}=await build(join(dir,'none'));
-  assert.deepEqual({...data,...hidden},plain);
+  const {playerForm,...withoutPlayers}=data;
+  assert.equal(playerForm.players.length,150);
+  assert.equal(playerForm.through,history.through);
+  assert.deepEqual({...withoutPlayers,...hidden},plain);
   assert.equal(createMatchupModel(plain),null);
   const html=assemble({playerLog:file});
   assert.equal(html,assemble({playerLog:file}));
@@ -100,8 +103,10 @@ test('a player log that matches history adds the report card and the ratings to 
   assert.match(draw(payload(html)),shown);
   assert.match(draw(payload(html)),checked);
   assert.doesNotMatch(draw(plain),shown);
-  // Everything the player log adds to the page: at most 18 KB for the card and the ratings, and 8 KB for the position numbers.
-  const added=html.length-assemble({playerLog:join(dir,'none','player-log.json')}).length, table=JSON.stringify(data.dv).length;
+  // Budget player summaries separately. The original position and model limits still apply.
+  const summaries=JSON.stringify({playerForm}).length-1;
+  assert.ok(summaries<=1024*playerForm.players.length);
+  const added=html.length-assemble({playerLog:join(dir,'none','player-log.json')}).length-summaries, table=JSON.stringify(data.dv).length;
   assert.ok(table<=8192,table+' characters');
   assert.ok(added>table && added<=table+18432,added+' characters');
 }));

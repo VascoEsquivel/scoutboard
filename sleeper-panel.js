@@ -6,10 +6,17 @@ function createSleeperPanel({client,esc,dialog,modal,changed,notify,logo,formats
   const players=()=>current()?planner(link).map(p=>({...p,id:'sl-'+p.pid})):[];
   const format=()=>{
     const s=current();
-    if(!s?.mode||!s.scoring)return formats.active;
+    if(!s)return formats.active;
+    if(!s.scoring)return {name:'Sleeper · scoring unavailable',weekly:true,
+      summary:'Refresh the league to load its rules. Player FP is paused.'};
+    if(!s.mode)return {...formats.active,localOverride:true};
     const base=formats.draft(s.scoring.weights,true,s.mode);
+    const {extra={},excluded}=s.scoring;
+    const ruleCount=Object.values(s.scoring.weights).filter(Boolean).length+Object.keys(extra).length;
     return {...base,name:'Sleeper league · '+(s.mode==='gamepick'?'Game Pick':'Lock-In'),
-      summary:'Your league weights for the seven supported stats. '+(s.scoring.excluded.length?'Partial scoring. See excluded rules in Manage.':'One game per player per week.')};
+      leagueRules:{extra,excluded,season:s.season},
+      summary:excluded.length?'Refresh to import the remaining league rules. Player FP is paused.':
+        ruleCount+' active rules from Sleeper. Player FP includes supported bonuses. Position totals use the seven base stats.'};
   };
   const date=n=>new Date(n).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
   const icon=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5a8 8 0 0 1 6 8l2-2m-2 2-2-2M10 19a8 8 0 0 1-6-8l-2 2m2-2 2 2"/><path d="m11 8-3 4h4l-1 4 5-6h-4l1-2"/></svg>`;
@@ -94,13 +101,14 @@ function createSleeperPanel({client,esc,dialog,modal,changed,notify,logo,formats
   }
   const option=(v,label,selected)=>`<option value="${v}"${selected===v?' selected':''}>${label}</option>`;
   function weights(s,mode){
-    if(!s.scoring)return '<p class="sl-warning">Sleeper scoring could not be mapped safely. Scoutboard will use your local scoring selection.</p>';
-    const {weights,excluded}=s.scoring;
+    if(!s.scoring)return '<p class="sl-warning">Sleeper scoring could not be verified. Player FP is paused.</p>';
+    const {weights,extra={},excluded}=s.scoring;
     return `<label for="sl-mode">Scoring in this planner</label><select id="sl-mode">
        ${option('','Keep my local scoring',mode)}${option('sleeper','League weights · Lock-In',mode)}
        ${option('gamepick','League weights · Game Pick',mode)}</select>
        <div class="sl-weights">${Object.entries(weights).map(([k,v])=>`<div><small>${k==='pm'?'3PM':esc(k.toUpperCase())}</small><b>${v}</b></div>`).join('')}</div>
-       <p class="${excluded.length?'sl-warning':'sl-info'}">${excluded.length?'Partial scoring. Excluded rules: '+esc(excluded.join(', '))+'. ':''}Confirm your game mode. FP compares position totals and cannot predict an individual score.</p>`;
+       ${Object.keys(extra).length?`<div class="sl-rules">${Object.entries(extra).map(([k,v])=>`<span>${esc(typeof playerRuleLabel==='function'?playerRuleLabel(k):k)} <b>${v>0?'+':''}${v}</b></span>`).join('')}</div>`:''}
+       <p class="${excluded.length?'sl-warning':'sl-info'}">${excluded.length?'Refresh to load multipliers for '+esc(excluded.join(', '))+'. ':''}Choose your league mode. Only league weights enable linked player projections. Unavailable stats are marked in the planner.</p>`;
   }
   function review(s,prior,manage=false){
     draft=s;
@@ -109,7 +117,7 @@ function createSleeperPanel({client,esc,dialog,modal,changed,notify,logo,formats
     const diff=[['Added',added],['No longer matched',removed]].filter(([,a])=>a.length)
       .map(([label,a])=>`<p><b>${label}</b> · ${a.map(p=>esc(p.name)).join(', ')}</p>`).join('');
     const list=s.players.map(p=>`<div class="sl-row">${logo(p.team)}<span>${esc(p.name)}<small>${esc(p.team)} · ${esc(p.positions.join(' / '))}</small></span>
-      <b class="sl-slot ${p.slot==='Starter'?'sl-active':''}">${esc(p.slot)}</b></div>`).join('');
+      <b class="sl-slot ${p.slot==='Starter'?'sl-active':''}">${esc(p.slot)}${p.status?' · '+esc(p.status):''}</b></div>`).join('');
     present(manage?'Sleeper settings':prior?'Review refresh':'Review your team',`<form data-action="sl-apply">
       <div class="sl-squad">${title(s)}<p>${esc(s.label)} · Team #${s.rosterId}</p></div>
       ${!prior&&link?'<p class="sl-warning">Connecting replaces the previous Sleeper link. Your manual roster stays separate.</p>':''}
@@ -117,7 +125,7 @@ function createSleeperPanel({client,esc,dialog,modal,changed,notify,logo,formats
       <details class="sl-players" ${manage?'':'open'}><summary>${s.players.length} matched · ${planner(s).length} in planner</summary>
         <div>${list}</div></details>
       <p class="sl-info">Lineup snapshot only. IR and taxi players stay out of picks. Verify eligibility in Sleeper. Player data from ${esc(date(s.directoryAt))}.</p>
-      ${weights(s,prior?.mode||'')}
+      ${weights(s,prior&&prior.scoring?prior.mode||'':'sleeper')}
       <label class="sl-consent"><input type="checkbox" id="sl-auto" ${prior?.auto?'checked':''}><span>Refresh when I open Fantasy<small>At most once every 15 minutes. Player directory updates daily.</small></span></label>
       <div class="fy-bar">${button('cancel','Cancel','soft')}<button class="sl-primary" type="submit">${manage?'Save settings':prior?'Apply refresh':'Connect team'}</button></div>
       ${manage?`<div class="sl-admin">${button('connect','Change team','soft')}${button('unlink','Disconnect','fy-danger')}</div>`:''}

@@ -2,7 +2,7 @@
 // Public box-score numbers and DNP status codes only. Never ESPN's free text.
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {lineKeys, summarySource, validName, verifyLines} from './final-box.mjs';
+import {lineKeys, extendedLength, summarySource, validName, verifyLines} from './final-box.mjs';
 import {atomicWrite} from './refresh-schedule.mjs';
 
 export const playerLogFile=fileURLToPath(new URL('player-log.json',import.meta.url));
@@ -136,7 +136,7 @@ export function serializeLog(log){
   }
   const games=block(log.games,(game,id)=>{
     check(isMap(game) && exactly(game,['a','h','dnp']) && ['a','h','dnp'].every(k=>Array.isArray(game[k]) &&
-      game[k].every(row=>Array.isArray(row) && row.length===(k==='dnp'?3:lineKeys.length) && row.every(natural))),
+      game[k].every(row=>Array.isArray(row) && (k==='dnp'?row.length===3:[lineKeys.length,extendedLength].includes(row.length)) && row.every(natural))),
       'Malformed player log game '+id);
     return JSON.stringify({a:game.a,h:game.h,dnp:game.dnp});
   });

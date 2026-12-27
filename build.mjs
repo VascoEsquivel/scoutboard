@@ -1,10 +1,12 @@
 import {readFileSync as read, writeFileSync as write} from "node:fs";
 import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
 import {validateSchedule} from './refresh-schedule.mjs';
 import {validateHistory,warning} from './refresh-history.mjs';
 import {teamRates} from './final-box.mjs';
 import {groupRows,logCoverage,positionTable,starterRows,validatePlayerLog} from './player-log.mjs';
 import {scorecard,walkForward} from './model.mjs';
+import {playerProfiles} from './player-profiles.mjs';
 import {matchupModel,rateMatchups,withRatings} from './ratings.mjs';
 import assert from "node:assert/strict";
 const espn='https://www.espn.com/nba/scoreboard';
@@ -37,6 +39,18 @@ function playerData(history,file,warn,rateGames){
   }
   try{
     validatePlayerLog(log,history,{coverage:true});
+    let fouls=null;
+    try{fouls=JSON.parse(read('foul-rates.json','utf8'))}catch{ /* report missing rules in the planner */ }
+    let seed=null;
+    // The Actions cache replaces player-log.json with the last daily edition.
+    // Keep any newer games and only supplement matching older lines from this release.
+    if(process.env.GITHUB_ACTIONS==='true' && file==='player-log.json' &&
+      Object.values(log.games).some(g=>g.a[0]?.length===13||g.h[0]?.length===13)){
+      try{
+        seed=JSON.parse(execFileSync('git',['show','HEAD:player-log.json'],{encoding:'utf8',maxBuffer:4*1024*1024}));
+      }catch{warn(warning('Release splits unavailable. Using verified daily player lines alone.'))}
+    }
+    positions.playerForm=playerProfiles(history,log,fouls,seed);
     rows=groupRows(history,log);
     results=walkForward(rows,{through:history.through});
     const base=scorecard(results);
@@ -128,10 +142,10 @@ const {version}=JSON.parse(read('version.json','utf8'));
 assert.match(version,/^\d+\.\d+\.\d+$/);
 const tpl=read("template.html","utf8").replaceAll('{{VERSION}}',version);
 const assets=files=>files.map(file=>read(file,'utf8')).join('\n');
-const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css','sleeper.css']))
+const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css','sleeper.css','projections.css']))
 .replace('/*PAYLOAD*/',()=>embed(data)).replace('/*LOGOS*/',()=>embed(logos))
 .replace('/*ENGINE*/',()=>read('engine.js','utf8'))
-.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['model-runtime.js','roster-import.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
+.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['model-runtime.js','roster-import.js','projections.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
 .replace('/*APP*/',()=>read('app.js','utf8'));
 return final;
 }

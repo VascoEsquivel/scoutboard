@@ -22,7 +22,7 @@ function createSleeperClient(teams, {request=(...args)=>fetch(...args),clock=Dat
   const fail=message=>{throw new Error(message)};
   const record=obj=>obj&&typeof obj==='object'&&!Array.isArray(obj);
   const textId=v=>Number.isSafeInteger(v)&&v>=0?String(v):v;
-  const cacheIsFresh=c=>record(c?.players)&&Number.isFinite(c.at)&&clock()>=c.at&&clock()-c.at<age;
+  const cacheIsFresh=c=>c?.withStatus===true&&record(c?.players)&&Number.isFinite(c.at)&&clock()>=c.at&&clock()-c.at<age;
   let cache,loading;
   async function api(path){
     let res;
@@ -68,17 +68,24 @@ function createSleeperClient(teams, {request=(...args)=>fetch(...args),clock=Dat
   function scoring(settings){
     if(!record(settings))return null;
     const weights=Object.fromEntries(Object.values(keys).map(k=>[k,0]));
-    const excluded=[];
+    // Keep every nonzero multiplier, including those that cannot be derived
+    // from a standard box. The seven common stats still power Court.
+    const extra={};
     for(const [k,n] of Object.entries(settings)){
       if(!Number.isFinite(n))return null;
       // Sleeper sends float32 values such as 1.2000000476837158. Seven digits recover the setting.
       const v=+n.toPrecision(7);
       if(v===0)continue;
-      if(!Object.hasOwn(keys,k)){excluded.push(clean(k,35));continue}
+      if(!Object.hasOwn(keys,k)){
+        if(!/^[a-z][a-z0-9_]{0,49}$/.test(k)||!Number.isFinite(v))return null;
+        extra[k]=v;
+        continue;
+      }
       if(Math.abs(v)>100||(k==='to'?v>0:v<0))return null;
       weights[keys[k]]=v;
     }
-    return Object.values(weights).some(n=>n>0)?{weights,excluded}:null;
+    if(!Object.values(weights).some(n=>n>0))return null;
+    return {weights,extra:Object.fromEntries(Object.keys(extra).sort().map(k=>[k,extra[k]])),excluded:[]};
   }
   async function league(leagueId,member){
     if(!id(leagueId))fail('Check the numeric league ID.');
@@ -110,7 +117,8 @@ function createSleeperClient(teams, {request=(...args)=>fetch(...args),clock=Dat
     const raw=[p.position,...(Array.isArray(p.fantasy_positions)?p.fantasy_positions:[])];
     const positions=[...new Set(raw.flatMap(x=>clean(x,20).toUpperCase().split(/[\s,\/-]+/)).filter(p=>roles.includes(p)))];
     if(!name||!Object.hasOwn(teams,team)||!positions.length)return null;
-    return {name,team,positions};
+    const status=clean(p.injury_status,32);
+    return {name,team,positions,...(status?{status}:{})};
   }
   async function directory(){
     cache??=get(indexKey);
@@ -125,7 +133,7 @@ function createSleeperClient(teams, {request=(...args)=>fetch(...args),clock=Dat
         if(info)players[k]=info;
       }
       if(!Object.keys(players).length)fail('The NBA player directory was empty. Please retry.');
-      cache={players,at:clock()};set(indexKey,cache);
+      cache={players,at:clock(),withStatus:true};set(indexKey,cache);
       return cache;
     })().finally(()=>{loading=null});
     return loading;
@@ -153,7 +161,8 @@ function createSleeperClient(teams, {request=(...args)=>fetch(...args),clock=Dat
       const pos=Array.isArray(p?.positions)&&p.positions.includes(old?.pos)?old.pos:p?.positions?.[0];
       const next={...p,pid:key,pos,slot};
       if(!validPlayer(next)){missing.push(key);continue}
-      players.push({pid:key,name:p.name,team:p.team,positions:p.positions,pos,slot});
+      players.push({pid:key,name:p.name,team:p.team,positions:p.positions,pos,slot,
+        ...(p.status?{status:clean(p.status,32)}:{})});
     }
     if(!players.length)fail('No players could be matched to an NBA team and position. Your saved roster is unchanged.');
     return {leagueId:info.leagueId,name:info.name,season:info.season,complete:info.complete,rosterId:number,
@@ -170,11 +179,17 @@ function createSleeperClient(teams, {request=(...args)=>fetch(...args),clock=Dat
       !Array.isArray(s.players)||!s.players.length||s.players.length>150||!s.players.every(validPlayer)||
       !Array.isArray(s.missing)||!s.missing.every(pid)||new Set(s.players.map(p=>p.pid)).size!==s.players.length)return null;
     s.label=clean(s.label);s.name=clean(s.name);s.auto=s.auto===true;s.selected=s.selected!==false;
+    for(const p of s.players)if(p.status)p.status=clean(p.status,32);
     if(s.scoring){
       const w=s.scoring.weights;
       if(!record(w)||!Object.values(keys).every(k=>Number.isFinite(w[k])&&Math.abs(w[k])<=100&&(k==='tov'?w[k]<=0:w[k]>=0))||
         !Object.values(keys).some(k=>w[k]>0)||!Array.isArray(s.scoring.excluded))s.scoring=null;
-      else s.scoring={weights:Object.fromEntries(Object.values(keys).map(k=>[k,w[k]])),excluded:s.scoring.excluded.map(k=>clean(k,35))};
+      else {
+        const extra=s.scoring.extra??{};
+        if(!record(extra)||Object.entries(extra).some(([k,v])=>!/^[a-z][a-z0-9_]{0,49}$/.test(k)||Object.hasOwn(keys,k)||!Number.isFinite(v)))s.scoring=null;
+        else s.scoring={weights:Object.fromEntries(Object.values(keys).map(k=>[k,w[k]])),extra,
+          excluded:s.scoring.excluded.map(k=>clean(k,50))};
+      }
     }
     if(!modeKeys.includes(s.mode)||!s.scoring)s.mode=null;
     if(!modeKeys.includes(s.lastMode))s.lastMode=null;

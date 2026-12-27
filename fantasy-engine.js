@@ -3,12 +3,13 @@
 function closeGap(key, weights) {
   return key==='fp' ? Object.values(weights||{}).reduce((sum,w)=>sum+Math.abs(w),0)*.1 : .1;
 }
-// Schedule-only planning. Every value belongs to all opposing guards, forwards or centers.
+// Group ratings stay separate from player estimates, including for waivers.
 function createFantasyEngine(data, scout) {
   const categories = ['ast', 'stl', 'blk', 'reb', 'pm', 'pts'];
   const groups = ['G', 'F', 'C'];
   const order = ['PG', 'SG', 'G', 'SF', 'PF', 'F', 'C'];
   const teams = new Set(Object.keys(data.teams)), {group, model, worth} = scout;
+  const forecast=typeof createPlayerForecasts==='function'?createPlayerForecasts(data,model):null;
   const calendar = new Map();
   const cache = new Map();
 
@@ -110,6 +111,10 @@ function createFantasyEngine(data, scout) {
   }
 
   function compare(a, b) {
+    if(a.individual&&b.individual){
+      return (b.best?.projection.value??-Infinity)-(a.best?.projection.value??-Infinity)||
+        a.player.name.localeCompare(b.player.name);
+    }
     return b.score - a.score || a.tough - b.tough || a.unrated - b.unrated
       || (a.best?.date || '').localeCompare(b.best?.date || '')
       || a.player.team.localeCompare(b.player.team) || order.indexOf(a.player.pos) - order.indexOf(b.player.pos);
@@ -140,12 +145,29 @@ function createFantasyEngine(data, scout) {
 
     function evaluate(player) {
       const {team, pos} = player;
+      const individual=!!(forecast&&player.name&&key==='fp'&&config.weights&&
+        (data.playerForm||data.calendarSource||config.leagueRules||config.localOverride));
       const games = (schedule.get(team) || []).map(game => {
         const base = matchup(team, game.opp, pos);
         const metrics = points ? {...base, fp: points(team, game.opp, pos)} : base;
         const metric = selected ? metrics[key] : null;
-        return {...game, metric, metrics, counted: !weekly};
+        return {...game, metric, metrics, counted: !weekly,
+          ...(individual?{projection:forecast(player,game,config)}:{})};
       });
+      if(individual){
+        const eligible=games.filter(g=>Number.isFinite(g.projection.value));
+        const ordered=[...eligible].sort((a,b)=>b.projection.value-a.projection.value||a.date.localeCompare(b.date));
+        const leaders=new Map();
+        for(const g of ordered){
+          const monday=shift(g.date,-((new Date(g.date+'T00:00:00Z').getUTCDay()+6)%7));
+          if(!leaders.has(monday))leaders.set(monday,g);
+        }
+        const countedGames=weekly?eligible.filter(g=>[...leaders.values()].includes(g)):eligible;
+        for(const g of games)g.counted=countedGames.includes(g);
+        const count=t=>countedGames.filter(g=>g.metric?.tier===t).length;
+        return {player,games,countedGames,individual,best:ordered[0]??null,targets:count('Target'),watches:count('Watch'),
+          neutral:count('Neutral'),tough:count('Tough'),unrated:games.length-eligible.length,score:ordered[0]?.projection.value??-1};
+      }
       const countedGames = weekly ? weeklyPicks(games) : games;
       if (weekly) {
         const monday = g=>shift(g.date,-((new Date(g.date+'T00:00:00Z').getUTCDay()+6)%7));
@@ -187,6 +209,7 @@ function createFantasyEngine(data, scout) {
       // selected position affects the calendar, totals and roster ordering.
       // Positions of one group share their numbers, so they make one role.
       for (const row of rows) {
+        if(row.individual)continue;
         const p = row.player, listed = Array.isArray(p.positions) ? p.positions.filter(group) : [];
         const shared = [...new Set(listed.map(group))].map(g => listed.filter(pos => group(pos) === g));
         if (shared.length < 2) continue;
@@ -211,8 +234,8 @@ function createFantasyEngine(data, scout) {
   // game. Use the same Monday–Sunday span even from the rolling calendar.
   function previewWeek(roster, date, current, draft) {
     if (!current?.weekly || !draft?.weekly || !current.weights || !draft.weights) return null;
-    const week = weights => plan(roster, date, 7, 'fp', {weekly:true, fullWeek:true, rosterOnly:true, weights});
-    const before = week(current.weights), after = week(draft.weights);
+    const week = format => plan(roster, date, 7, 'fp', {...format,weekly:true, fullWeek:true, rosterOnly:true,clock:current.clock});
+    const before = week(current), after = week(draft);
     // Reweighting can reorder players. Their roster objects stay the same.
     const original = new Map(before.rows.map(row => [row.player, row]));
     const changes = [], unrated = new Set();
@@ -223,6 +246,10 @@ function createFantasyEngine(data, scout) {
       if (!prior || !next) { unrated.add(group(player.pos)); continue; }
       checked++;
       if (prior.date === next.date) continue;
+      if(next.projection){
+        changes.push({player,prior,next,driver:null,projection:true});
+        continue;
+      }
       // The shift in the margin, not the largest term of the new score,
       // explains a switch. A stiffer turnover penalty can favor fewer TOV.
       const allowed = (g, k) => scout.value(g.opp, k, 0, player.pos);

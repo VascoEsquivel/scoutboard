@@ -167,12 +167,12 @@ test('player lines keep ESPN order, integer ids, starters and DNP codes but no f
   assert.deepEqual([final.a.pts,final.h.pts,final.a.tov,final.a.fga,final.a.fta,final.h.fta],[106,107,13,87,21,22]);
   const lines=playerLines(game,body,final);
   assert.deepEqual(Object.keys(lines),['players','a','h','dnp']);
-  assert.deepEqual(lines.a[0],[3001,36,23,4,7,3,8,2,0,3,17,5,1]);
-  assert.deepEqual(lines.h[0],[4001,36,24,4,7,3,8,2,0,3,17,6,1]);
-  assert.deepEqual(lines.a.at(-1),[3009,12,3,1,1,1,2,1,0,0,3,0,0]);
+  assert.deepEqual(lines.a[0],[3001,36,23,4,7,3,8,2,0,3,17,5,1,1,8,2]);
+  assert.deepEqual(lines.h[0],[4001,36,24,4,7,3,8,2,0,3,17,6,1,1,8,2]);
+  assert.deepEqual(lines.a.at(-1),[3009,12,3,1,1,1,2,1,0,0,3,0,0,0,1,2]);
   assert.deepEqual(lines.h.map(r=>r[0]),[4001,4002,4003,4004,4005,4006,4007,4008,4009]);
   assert.deepEqual(lines.a.map(r=>r[12]),[1,1,1,1,1,0,0,0,0]);
-  assert.ok([...lines.a,...lines.h].every(r=>r.length===13 && r.every(Number.isSafeInteger)));
+  assert.ok([...lines.a,...lines.h].every(r=>r.length===16 && r.every(Number.isSafeInteger)));
   assert.deepEqual(lines.dnp,[[3010,0,0],[3011,0,1],[4010,1,2],[4011,1,2]]);
   assert.deepEqual(lines.players[3001],['Ana Šarić','G']);
   assert.deepEqual(lines.players[4002],["De'Ron O'Neal",'G']);

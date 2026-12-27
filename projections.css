@@ -1,0 +1,31 @@
+#fantasy .fy-game.fy-player strong{font-size:.94rem;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#fantasy .fy-game.fy-past{color:var(--dim);border-color:var(--hair);background:transparent}
+#fantasy .fy-forecast b{color:var(--ink)}
+#fantasy .fy-forecast strong,#fantasy .fy-check{color:var(--hot)}
+#fantasy .sl-rules{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;margin:12px 0}
+#fantasy .sl-rules span{display:flex;gap:4px;justify-content:space-between;font-size:.8rem;color:var(--mid);overflow-wrap:anywhere}
+#fantasy .sl-rules b{color:var(--ink)}
+#fantasy .fp-detail{border-top:1px solid var(--hair);font-variant-numeric:tabular-nums;margin-top:16px}
+#fantasy .fp-hero{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:14px 0}
+#fantasy .fp-hero>div:last-child{color:var(--mid);font-size:.8rem;text-align:right;line-height:1.6}
+#fantasy .fp-detail small{color:var(--mid);display:block;font-size:.75rem}
+#fantasy .fp-hero strong{font-size:1.9rem;line-height:1.15;letter-spacing:-.04em;color:var(--hot)}
+#fantasy .fp-math{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#22252c;border-radius:9px;padding:10px 0}
+#fantasy .fp-math div{text-align:center;border-left:1px solid var(--hair)}
+#fantasy .fp-math div:first-child{border-left:0}
+#fantasy .fp-math b{font-size:.9rem}
+#fantasy .fp-detail p{font-size:.8rem;line-height:1.48;margin-block:12px}
+#fantasy .fp-detail summary{cursor:pointer;font-size:.87rem;font-weight:650;padding:8px 0}
+#fantasy .fp-detail table{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;margin:4px 0;font-size:.81rem}
+#fantasy .fp-detail :is(th,td){padding:6px 3px;position:static;width:auto;height:auto;background:none;white-space:normal;text-align:right;border:0;border-bottom:1px solid var(--hair);color:var(--mid);font-size:inherit;text-transform:none;letter-spacing:normal}
+#fantasy .fp-detail :is(th,td):first-child{text-align:left}
+#fantasy .fp-detail td:last-child{color:var(--ink);font-weight:600}
+#fantasy .fp-detail tfoot tr:last-child td{color:var(--hot);font-weight:700}
+#fantasy .fp-context{margin:18px 0 0;border-top:1px solid var(--hair);padding-top:16px;font-size:1rem}
+@media(max-width:680px){
+ #fantasy .fy-game.fy-player strong{font-size:.78rem}
+ #fantasy .fp-detail table{font-size:.74rem}
+ #fantasy .fp-math small{font-size:.68rem}
+ #fantasy .fp-hero strong{font-size:1.55rem}
+ #fantasy .sl-rules{grid-template-columns:1fr}
+}

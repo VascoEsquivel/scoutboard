@@ -10,17 +10,26 @@ const playerRuleNames=Object.freeze({
 });
 function playerRuleLabel(k){return Object.hasOwn(playerRuleNames,k)?playerRuleNames[k]:k}
 
-function createPlayerForecasts(data,model){
-  const form=data.playerForm,index=new Map();
+// Share the name and team checks across forecasts and portraits. A portrait
+// match never makes someone eligible for a forecast.
+function createPlayerLookup(players){
+  const index=new Map();
   const normalize=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
     .replace(/[^a-z0-9]/g,'');
   const lookup=(p,loose=false)=>{
     const name=normalize(p.name);
     return p.team+'/'+(loose?name.replace(/(?:jr|sr|iii|ii|iv)$/,''):name);
   };
-  for(const p of form?.players??[]){
+  for(const p of players??[]){
     for(const k of new Set([lookup(p),lookup(p,true)]))index.set(k,index.has(k)?null:p);
   }
+  return player=>{
+    const exact=lookup(player);
+    return index.has(exact)?index.get(exact):index.get(lookup(player,true));
+  };
+}
+function createPlayerForecasts(data,model){
+  const form=data.playerForm,findPlayer=createPlayerLookup(form?.players);
   const hold=reason=>({reason});
   const validDate=(game,clock)=>!clock||game.date>clock.day||(game.date===clock.day&&game.time>clock.time);
   function forecast(player,game,config){
@@ -30,7 +39,7 @@ function createPlayerForecasts(data,model){
     if(rules&&String(form.season-1)!==rules.season)return hold('The league and the player log cover different seasons.');
     if(rules?.excluded?.length)return hold('Use Refresh to import all league multipliers.');
     if(game.date<=form.through||!validDate(game,clock))return {past:true,reason:'Tip time has passed. Check the result and lock status in Sleeper.'};
-    const exact=lookup(player),p=index.has(exact)?index.get(exact):index.get(lookup(player,true));
+    const p=findPlayer(player);
     if(!p)return hold('No unique match for this name and NBA team.');
     if(/^(out|injured reserve|ir|suspended|inactive|out for season)$/i.test(player.status||''))
       return hold('Listed '+player.status+' in the synced player directory. Check Sleeper before using this player.');

@@ -2,6 +2,33 @@
 // Called after validatePlayerLog. Keeping the cutoff explicit also permits replay.
 import {extendedLength,verifyLines} from './final-box.mjs';
 
+// Public ESPN profiles absent from the Dec 24 game log. Source on Dec 27
+// https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries
+// Keep name/team/athlete ID only. Newer game records supersede these IDs.
+const supplemental=[
+  ['ATL','Mouhamed Gueye',4712863],['ATL','Henri Veesaar',5105571],
+  ['CLE',"Nae'Qwan Tomlin",5106268],['DAL','Dereck Lively II',4683688],
+  ['GSW','Moses Moody',4432171],['GSW','Jimmy Butler III',6430],['GSW','Kristaps Porzingis',3102531],
+  ['LAC','Bradley Beal',6580],['LAC','Jordan Miller',4396818],['MEM','Richie Saunders',5105462],
+  ['MIN','Donte DiVincenzo',3934673],['OKC','Thomas Sorber',5061603],
+  ['ORL','Noah Penda',5214637],['ORL','Jonathan Isaac',4065654],['ORL','Izaiyah Nelson',5107251],
+  ['PHI','Ariel Hukporti',4871141],['PHX','Mark Williams',4701232],['POR','Shaedon Sharpe',4914336],
+  ['SAC','Ben Simmons',3907387],['SAS','Jayden Quaintance',5101845],
+  ['WAS','Tristan Vukcevic',4997537],['WAS','Jamir Watkins',4606840]
+];
+export function portraitDirectory(history,log){
+  const directory=new Map(supplemental.map(row=>[row[2],row]));
+  for(const g of [...history.games].sort((a,b)=>a.date.localeCompare(b.date))){
+    const box=log.games[g.id];
+    if(!box||g.date>history.through)continue;
+    const record=(id,team)=>directory.set(id,[team,log.players[id][0],id]);
+    for(const [id] of box.a)record(id,g.away);
+    for(const [id] of box.h)record(id,g.home);
+    for(const [id,side] of box.dnp)record(id,side?g.home:g.away);
+  }
+  return [...directory.values()];
+}
+
 // An older Actions cache can contain base-only boxes. Use a release split
 // only if every field still agrees for every player on the same side.
 function withSplits(rows,seed,team){

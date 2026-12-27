@@ -196,7 +196,8 @@ test('linked planner shows distinct player FP, expanded weights and CSV columns 
   const make=(name,pts)=>({name,team,group:'G',n:5,min:150,recent:[30,30,30],last:source.boxDate,
     splits:5,splitMin:150,foulGames:5,totals:{...stats,pts}});
   const payload={...source,playerForm:{season:2027,through:source.boxDate,foulDate:source.boxDate,
-    splitKeys:['oreb'],players:[make('Green',100),make('Blue',50)]}};
+    splitKeys:['oreb'],players:[make('Green',100),make('Blue',50)],
+    portraits:[[team,'Green',701],[team,'Blue',702],[team,'Reserved',703]]}};
   const scoring={weights:{pts:.75,reb:1,ast:1,pm:0,stl:1,blk:1,tov:-1},extra:{oreb:1,dd:2,td:4,tf:-2,ff:-2},excluded:[]};
   const link={label:'Roster',name:'League',owner:'123456789012',member:'123456789012',rosterId:1,leagueId:'222222222222',
     season:'2026',selected:true,mode:'sleeper',syncedAt:1,directoryAt:1,scoring,missing:[],
@@ -211,6 +212,15 @@ test('linked planner shows distinct player FP, expanded weights and CSV columns 
   press({f:'days',v:'1'});b.verify();
   assert.match(host.innerHTML,/Player projections/);
   assert.doesNotMatch(host.innerHTML,/Reserved/);
+  assert.equal((host.innerHTML.match(/class="fy-photo"/g)||[]).length,2);
+  assert.match(host.innerHTML,/data-athlete="701" referrerpolicy="no-referrer" loading="lazy"/);
+  assert.match(host.innerHTML,/https:\/\/a\.espncdn\.com\/i\/headshots\/nba\/players\/full\/702\.png/);
+  assert.doesNotMatch(host.innerHTML,/703\.png/);
+  press({f:'photos'});
+  assert.doesNotMatch(host.innerHTML,/class="fy-photo"/);
+  assert.equal(storage.get('scoutboard.photos.v1'),'off');
+  press({f:'photos'});
+  assert.equal(storage.get('scoutboard.photos.v1'),'on');
   assert.match(host.innerHTML,/Combined position totals/);
   const cells=[...host.innerHTML.matchAll(/class="fy-game fy-player [^"]+"[^>]*aria-label="([^"]+)"/g)];
   assert.equal(cells.length,2);
@@ -219,6 +229,7 @@ test('linked planner shows distinct player FP, expanded weights and CSV columns 
   press({f:'game',v:'0',date});
   const detail=b.$('fy-modal').innerHTML;
   assert.match(detail,/Projected fantasy points/);
+  assert.match(detail,/loading="eager"[^>]+\/701\.png/);
   assert.match(detail,/Offensive rebounds/);assert.match(detail,/Technical fouls/);
   assert.match(detail,/Position totals · all players combined/);
   assert.doesNotMatch(detail,/undefined|NaN|Infinity/);
@@ -965,4 +976,23 @@ test('without position numbers the page keeps team totals, says why and offers n
   const window={location:{protocol:'file:',hostname:'',hash:'#assists'},addEventListener(){}};
   assert.equal(boot(new Map(),undefined,source,{window}).appState().state.p,'THREE');
   assert.equal(boot(new Map(),undefined,{...source,dv:null,positionDate:null},{window}).appState().state.p,'ALL');
+});
+
+test('portraits require a unique name and team, handle images and preserve a fallback crest',()=>{
+  const create=vm.runInNewContext(script.slice(script.indexOf('function createPlayerLookup('),script.indexOf('function createPlayerForecasts('))+
+    script.slice(script.indexOf('function createRosterPortraits('),script.indexOf('function fantasyManager('))+'\ncreateRosterPortraits');
+  const listeners={};
+  const photos=create({addEventListener(k,fn,capture){assert.equal(capture,true);listeners[k]=fn}},
+    [['MIA','Róbin Player Jr.',501],['MIA','Duplicate',502],['MIA','Duplicate',503],['MIA','Invalid','x" onclick="bad()']],
+    team=>'crest-'+team,()=>'#22aaff');
+  const p={name:'Robin Player',team:'MIA'};
+  assert.match(photos.portrait(p),/501\.png/);
+  assert.equal(photos.portrait({...p,team:'BOS'}),'crest-BOS');
+  for(const name of ['Invalid','Duplicate','',null])assert.equal(photos.portrait({...p,name}),'crest-MIA');
+  const target={dataset:{athlete:'501'},naturalWidth:600,naturalHeight:436,parentElement:{classList:new Set()},remove(){this.removed=true}};
+  listeners.load({target});
+  assert.ok(target.parentElement.classList.has('fy-loaded'));
+  target.naturalWidth=0;listeners.error({target});
+  assert.equal(target.removed,true);
+  assert.equal(photos.portrait(p),'crest-MIA');
 });

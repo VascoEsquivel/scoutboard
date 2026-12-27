@@ -1,5 +1,5 @@
 // One linked team, always separate from the editable local roster and its scoring.
-function createSleeperPanel({client,esc,dialog,modal,changed,notify,logo,formats}) {
+function createSleeperPanel({client,esc,dialog,modal,changed,notify,logo,portrait=p=>logo(p.team),formats}) {
   let link=client.restore(),draft=null,revision=0,lastCheck=0,notice='',sessionOnly=false;
   const current=()=>link?.selected?link:null;
   const planner=s=>s.players.filter(p=>p.slot!=='IR'&&p.slot!=='Taxi');
@@ -116,7 +116,7 @@ function createSleeperPanel({client,esc,dialog,modal,changed,notify,logo,formats
     const removed=prior?prior.players.filter(p=>!s.players.some(q=>q.pid===p.pid)):[];
     const diff=[['Added',added],['No longer matched',removed]].filter(([,a])=>a.length)
       .map(([label,a])=>`<p><b>${label}</b> · ${a.map(p=>esc(p.name)).join(', ')}</p>`).join('');
-    const list=s.players.map(p=>`<div class="sl-row">${logo(p.team)}<span>${esc(p.name)}<small>${esc(p.team)} · ${esc(p.positions.join(' / '))}</small></span>
+    const list=s.players.map(p=>`<div class="sl-row">${portrait(p)}<span>${esc(p.name)}<small>${esc(p.team)} · ${esc(p.positions.join(' / '))}</small></span>
       <b class="sl-slot ${p.slot==='Starter'?'sl-active':''}">${esc(p.slot)}${p.status?' · '+esc(p.status):''}</b></div>`).join('');
     present(manage?'Sleeper settings':prior?'Review refresh':'Review your team',`<form data-action="sl-apply">
       <div class="sl-squad">${title(s)}<p>${esc(s.label)} · Team #${s.rosterId}</p></div>

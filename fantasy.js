@@ -9,14 +9,49 @@ function exportFantasy(){
   if(!fantasyPage)renderFantasy();
   fantasyPage.exportCsv();
 }
+// Photo requests contain only a public ESPN athlete ID. Keep the crest in the
+// layout until a real image loads, including offline and blocked-image states.
+function createRosterPortraits(host,players,logo,hue){
+  const find=createPlayerLookup((players??[]).map(([team,name,id])=>({team,name,id})));
+  const preference='scoutboard.photos.v1',failed=new Set();
+  let visible=true;
+  try{visible=localStorage.getItem(preference)!=='off'}catch{}
+  function toggle(){
+    visible=!visible;
+    try{localStorage.setItem(preference,visible?'on':'off')}catch{}
+  }
+  function settled({target}){
+    const id=target.dataset?.athlete;
+    if(!id)return;
+    if(target.naturalWidth>24&&target.naturalHeight>24){
+      target.parentElement.classList.add('fy-loaded');
+    }else{
+      failed.add(id);
+      target.remove();
+    }
+  }
+  host.addEventListener('load',settled,true);
+  host.addEventListener('error',settled,true);
+  function portrait(p,large=false){
+    const crest=logo(p.team);
+    if(!visible||!p.name)return crest;
+    const id=find(p)?.id;
+    if(!Number.isSafeInteger(id)||id<=0||failed.has(String(id)))return crest;
+    const src='https://a.espncdn.com/i/headshots/nba/players/full/'+id+'.png';
+    return `<span class="fy-face" aria-hidden="true" style="--club:${hue(p.team)}">
+      <img class="fy-photo" alt="" data-athlete="${id}" referrerpolicy="no-referrer" loading="${large?'eager':'lazy'}" decoding="async" draggable="false" width="600" height="436" src="${src}">${crest}</span>`;
+  }
+  return {portrait,toggle,enabled:()=>visible};
+}
 function fantasyManager(){
   const host = $('fantasy'), engine = createFantasyEngine(D,E);
+  const photos=createRosterPortraits(host,D.playerForm?.portraits,logo,hue);
   const storageKey = 'scoutboard.roster.v1';
   const statKeys = ['ast','stl','blk','pm','reb','pts'];
   const formats=createLeagueScoring();
   const sync=createSleeperPanel({client:createSleeperClient(teams),esc:v=>esc(v),dialog,modal:()=>modal,
     changed:focus=>{if(focus){key=metrics()[0];shown=5;}render(focus?'[data-f="'+focus+'"]':focused())},
-    notify,logo,formats});
+    notify,logo,portrait:photos.portrait,formats});
   const activeRoster=()=>sync.current()?sync.players():roster;
   // Background refreshes re-render the panel. Find the focused control again afterwards.
   function focused(){
@@ -153,7 +188,7 @@ function fantasyManager(){
         const status=p.status?`<small class="fy-check">${esc(p.status)} · Sleeper</small>`:'';
         return `<article class="fy-grid fy-entry">
           <button class="fy-name" data-f="${action}" data-v="${idx}" title="${linked?(g?'View best matchup':'View roster'):waivers?'Add a player from '+full(p.team):'Edit '+esc(p.name)}">
-            ${logo(p.team)}<span><b>${teamName}</b><small>${linked?(waivers?"View matchup":p.team+" / "+p.pos+" / "+p.slot):waivers?"+ Add player":p.team+" / "+p.pos+" / Edit"}</small>${status}</span></button>
+            ${waivers?logo(p.team):photos.portrait(p)}<span><b>${teamName}</b><small>${linked?(waivers?"View matchup":p.team+" / "+p.pos+" / "+p.slot):waivers?"+ Add player":p.team+" / "+p.pos+" / Edit"}</small>${status}</span></button>
           <span class="fy-gp">${r.games.length}<small> GP</small></span>
           <div class="fy-days">${games}</div>
           ${r.individual?forecastPick(r,idx):a?`<button class="fy-strong" data-f="game" data-v="${idx}" data-date="${g.date}">
@@ -248,7 +283,8 @@ function fantasyManager(){
         ]);
     const warns=plan.truncated?`<p class="fy-cutoff">${ico('calendar')} Only ${plan.dates.length} of ${dayCount} days covered. Saved schedule spans ${dateText(dates[0])} to ${dateText(dates.at(-1))}. Picks use available games only.</p>`:'';
     const legend=`<div class="fy-key"><div>${['Target','Watch','Neutral','Tough'].map(t=>tier({tier:t})).join('')}</div>
-      <span>² Second night of a back-to-back</span></div>`;
+      <span>² Second night of a back-to-back</span>
+      ${activeRoster().length&&D.playerForm?.portraits?.length?`<button type="button" class="fy-photos" aria-pressed="${photos.enabled()}" data-f="photos" title="Show ESPN headshots using public player IDs. Turn off to show team logos only."><i aria-hidden="true"></i>Player photos</button>`:''}</div>`;
     const sharing='ESPN’s box scores list only guards, forwards and centers, so PG and SG share one number, and so do SF and PF.';
     const help=E.model?`<p class="fy-explain">Each game shows the gap adjusted for opponents, then the raw ${m[key][0]} allowed to that position per game. “Likely real” is the chance that the gap has the sign shown.${!fmt.weekly?'':key!=='fp'?' Pick chances cover fantasy points only, so these picks read Toss-up.':` Edge means a typical starter does better in the pick than in the next best game at least 60% of the time, Lean 55%, Toss-up less.${E.model.picks?'':' Pick chances are still under review, so every pick reads Toss-up.'}`} ${sharing} Select a matchup for all six categories.</p>`:!D.dv?'':`<p class="fy-explain">Each game shows opponent rank and ${m[key][0]} allowed to that position per game. #1 allows the most. Percentages compare to the 30-team average. ${sharing} Select a matchup for all six categories.</p>`;
     const individual=projected();
@@ -352,7 +388,7 @@ function fantasyManager(){
     const adjusted=metrics().some(k=>g.metrics[k]?.adj);
     const values=fmt.weights&&!g.projection?`<p class="fy-formula"><b>${fmt.name}</b><br>${formats.keys.filter(k=>fmt.weights[k]).map(k=>m[k][0]+' × '+fmt.weights[k]).join(' · ')}</p>`:'';
     dialog(`${p.team} ${gameAt(g)}`,`<div class="fy-pitch" style="--team:${hue(p.team)}">
-      ${logo(p.team)}<div><h3>${esc(p.name||nick(p.team))} · ${p.name?p.pos:who}</h3>
+      ${photos.portrait(p,true)}<div><h3>${esc(p.name||nick(p.team))} · ${p.name?p.pos:who}</h3>
       <p>${dateText(d,true)} · ${time(g.time)} ET${g.backToBack?' · Back-to-back':''}</p></div></div>
       ${g.projection?playerBreakdown(g,fmt):''}
       ${D.dv&&!g.projection?.parts?`<p>What the ${nick(g.opp)} allow to all ${who.toLowerCase()}, through ${dateText(D.positionDate)}.${adjusted?' Adjusted removes the offenses they faced and home court.':' Rank and gap use all 30 defenses.'}</p>`:''}
@@ -442,6 +478,7 @@ function fantasyManager(){
       case 'cancel':return modal.close();
       case 'import':return paste();
       case 'days':useWeek=v==='week';dayCount=useWeek?7:+v;break;
+      case 'photos':photos.toggle();return render('[data-f="photos"]');
       case 'stat':key=v;break;
       case 'pos':position=v;break;
       case 'more':shown=shown>=shortlist().length?5:shown+10;return render('[data-f="more"]');

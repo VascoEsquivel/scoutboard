@@ -29,3 +29,22 @@
  #fantasy .fp-hero strong{font-size:1.55rem}
  #fantasy .sl-rules{grid-template-columns:1fr}
 }
+
+/* Reserve the same footprint while headshots load and on network failure. */
+#fantasy .fy-face{--size:44px;position:relative;display:inline-grid;place-items:center;isolation:isolate;width:var(--size);height:var(--size);flex:0 0 var(--size);vertical-align:middle}
+#fantasy .fy-face .fy-photo{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;visibility:hidden;pointer-events:none}
+#fantasy .fy-face.fy-loaded .fy-photo{visibility:visible;background:linear-gradient(145deg,color-mix(in srgb,var(--club) 40%,#384351),#202936);outline:1px solid #ffffff24;outline-offset:-1px}
+#fantasy .fy-face.fy-loaded .crest{position:absolute;bottom:-2%;right:-6%;padding:1px;width:43%;height:43%;background:#141920;border-radius:50%;box-shadow:0 0 0 1px #38404d;object-fit:contain}
+#fantasy .fy-pitch .fy-face{--size:76px;margin-right:5px}
+#fantasy .fy-pitch .fy-face.fy-loaded .crest{width:36%;height:36%;right:0;bottom:0}
+#fantasy .sl-row .fy-face{--size:32px}
+#fantasy .sl-row:has(.fy-face){grid-template-columns:34px minmax(0,1fr) auto}
+#fantasy .fy-photos{display:inline-flex;align-items:center;gap:7px;min-height:30px;font:inherit;color:var(--mid);border-radius:5px}
+#fantasy .fy-photos:hover{color:var(--ink)}
+#fantasy .fy-photos i{width:26px;height:15px;padding:3px;background:#444e5c;border-radius:14px;display:inline-flex}
+#fantasy .fy-photos i::before{content:"";width:9px;height:9px;border-radius:50%;background:#d0d6de}
+#fantasy .fy-photos[aria-pressed=true] i{justify-content:flex-end;background:var(--hot)}
+#fantasy .fy-photos[aria-pressed=true] i::before{background:#171a1f}
+@media(max-width:1140px){#fantasy .fy-name .fy-face{--size:36px}}
+@media(max-width:680px){#fantasy .fy-pitch .fy-face{--size:60px}#fantasy .fy-photos{min-height:36px}}
+@media(max-width:410px){#fantasy .fy-name .fy-face{--size:32px}}

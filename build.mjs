@@ -6,7 +6,7 @@ import {validateHistory,warning} from './refresh-history.mjs';
 import {teamRates} from './final-box.mjs';
 import {groupRows,logCoverage,positionTable,starterRows,validatePlayerLog} from './player-log.mjs';
 import {scorecard,walkForward} from './model.mjs';
-import {playerProfiles} from './player-profiles.mjs';
+import {playerProfiles,portraitDirectory} from './player-profiles.mjs';
 import {matchupModel,rateMatchups,withRatings} from './ratings.mjs';
 import assert from "node:assert/strict";
 const espn='https://www.espn.com/nba/scoreboard';
@@ -51,6 +51,7 @@ function playerData(history,file,warn,rateGames){
       }catch{warn(warning('Release splits unavailable. Using verified daily player lines alone.'))}
     }
     positions.playerForm=playerProfiles(history,log,fouls,seed);
+    positions.playerForm.portraits=portraitDirectory(history,log);
     rows=groupRows(history,log);
     results=walkForward(rows,{through:history.through});
     const base=scorecard(results);

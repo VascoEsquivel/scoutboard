@@ -1,4 +1,4 @@
-# Scoutboard · v4.4.0
+# Scoutboard · v4.4.1
 
 [Matchups](https://vascoesquivel.github.io/scoutboard/) · [Form](https://vascoesquivel.github.io/scoutboard/#form) · [Court](https://vascoesquivel.github.io/scoutboard/#court) · [Fantasy planner](https://vascoesquivel.github.io/scoutboard/#fantasy) · [Lock-In](https://vascoesquivel.github.io/scoutboard/#lock)
 
@@ -11,6 +11,10 @@
 Scoutboard helps you find which NBA defenses allow the most assists, steals, blocks, threes, rebounds and points. Select a game or compare all 30 teams. Switch to **All 3** to compare guards, forwards and centers side by side, then select a cell for the matchup breakdown. The watchlist, rankings and fantasy calendar work entirely in the browser.
 
 Select the version beside the logo to compare the installed build with the published version and check the dates covered by the data. The version check requests a small public file from GitHub Pages. It sends no roster or league settings.
+
+## What's new in v4.4.1
+
+**Player photos** adds headshots to the roster, game details and Sleeper team review. Use the switch above the calendar to show team logos only. If a name and team do not match a unique player or the image cannot load, the team logo stays visible. Photos have no effect on scoring or who is eligible.
 
 ## What's new in v4.4.0
 
@@ -34,7 +38,7 @@ Select the version beside the logo to compare the installed build with the publi
 
 For individual FP, weekly formats highlight the highest projected unstarted game per player in each week shown. Scoutboard cannot see existing locks. For position-based comparisons, Scoutboard highlights one matchup per player for each week in view and compares it with the player's next best game. **Edge** means a typical starter does better in the pick at least 60% of the time, **Lean** at least 55% and **Toss-up** less than that. The chances cover fantasy points only, so a pick for one stat always reads Toss-up, and so does every pick while the chances are under review. While the model is paused, a close call means two games within 0.1 per game of each other, or for fantasy points within what 0.1 in every stat is worth. For the Sleeper preset that is 0.80 points.
 
-Roster entries and settings stay in local storage for this browser and site. No accounts, roster uploads or tracking scripts are used. The only external requests are the version check and the optional Sleeper connection. Exported fantasy CSVs include player names. Use a private device and keep those files out of public repositories.
+Roster entries and settings stay in local storage for this browser and site. No accounts, roster uploads or tracking scripts are used. External requests include the version check, optional Sleeper connection and player photos. Each photo request to `a.espncdn.com` uses a public ESPN athlete ID with the referrer suppressed. Like other image hosts, ESPN can see your IP address and the images requested. Neither league identifiers nor scoring settings are included. The Player photos switch remembers your preference in `scoutboard.photos.v1`. Exported fantasy CSVs include player names. Use a private device and keep those files out of public repositories.
 
 ### Sleeper connection
 

@@ -3,11 +3,58 @@ function teamFormIndex(history, codes, date) {
   const games = history.games.filter(g => g.date < date && g.date <= history.through)
     .sort((a,b) => a.date.localeCompare(b.date));
   const logs = new Map(codes.map(t => [t, []]));
-  for (const {away, home, a, h} of games) {
-    logs.get(away).push({for:a, against:h});
-    logs.get(home).push({for:h, against:a});
+  // Estimate possessions for each side as FGA - OREB + TOV + 0.44 * FTA.
+  // Keep the two-team average in fiftieths to avoid breaking exact ties on sums.
+  function units(line) {
+    const {pts,fga,or,tov,fta}=line;
+    if (![pts,fga,or,tov,fta].every(x=>Number.isSafeInteger(x)&&x>=0)) return NaN;
+    const count=25*(fga-or+tov)+11*fta;
+    return count>0 ? count : NaN;
+  }
+  for (const {away, home, a, h, date} of games) {
+    const possessions50=units(a)+units(h);
+    logs.get(away).push({for:a, against:h, date, opponent:home, possessions50});
+    logs.get(home).push({for:h, against:a, date, opponent:away, possessions50});
   }
   const bins = new Map();
+  // Rank unrounded values. Allowance screens deliberately use the opposite
+  // convention from DRtg, where the stingiest defense is ranked first.
+  function rankRows(rows, lower=false) {
+    const ahead = lower ? (a,b)=>a<b : (a,b)=>a>b;
+    for (const row of rows) {
+      row.rank = 1 + rows.filter(r => ahead(r.value,row.value)).length;
+      row.end = rows.filter(r => !ahead(row.value,r.value)).length;
+    }
+  }
+  function per100(scored,allowed,possessions50) {
+    const rate=points=>Number.isFinite(possessions50)&&possessions50>0 ? 5000*points/possessions50 : null;
+    return {ortg:rate(scored),drtg:rate(allowed),net:rate(scored-allowed)};
+  }
+  function recent(team) {
+    return logs.get(team).slice(-10).map(g=>({
+      date:g.date, opponent:g.opponent, ...per100(g.for.pts,g.against.pts,g.possessions50)
+    }));
+  }
+  function efficiency(n) {
+    if (bins.has(n)) return bins.get(n);
+    const teams=new Map();
+    for (const [team,log] of logs) {
+      const sample=log.slice(-n), gp=sample.length;
+      const total=sample.reduce((s,g)=>s+g.possessions50,0);
+      const scored=sample.reduce((s,g)=>s+g.for.pts,0);
+      const allowed=sample.reduce((s,g)=>s+g.against.pts,0);
+      const {ortg,drtg,net}=per100(scored,allowed,n&&gp<n?0:total);
+      const wins=sample.filter(g=>g.for.pts>g.against.pts).length;
+      teams.set(team,{team,gp,wins,last:sample.slice(-5),
+        ortg:{value:ortg},drtg:{value:drtg},net:{value:net}});
+    }
+    const rows=[...teams.values()];
+    if (rows.length===30 && rows.every(r=>r.net.value!==null)) {
+      for (const key of ['ortg','drtg','net']) rankRows(rows.map(r=>r[key]),key==='drtg');
+    }
+    bins.set(n,teams);
+    return teams;
+  }
   function table(metric, n, side) {
     const id = [metric, n, side].join('/');
     if (bins.has(id)) return bins.get(id);
@@ -23,11 +70,10 @@ function teamFormIndex(history, codes, date) {
     });
     const complete = rows.length === 30 && rows.every(r => r.value !== null && (!n || r.gp === n));
     const mean = complete ? rows.reduce((v,r) => v + r.value, 0) / rows.length : null;
+    if (complete) rankRows(rows);
     const index = new Map();
     for (const row of rows) {
       if (complete) {
-        row.rank = 1 + rows.filter(r => r.value > row.value).length;
-        row.end = rows.filter(r => r.value >= row.value).length;
         row.gap = row.value - mean;
         row.lift = mean > 0 ? +(100 * row.gap / mean).toFixed(9) : null;
       }
@@ -57,7 +103,7 @@ function teamFormIndex(history, codes, date) {
     const makes = made.index.get(team).value;
     return {volume:(attempts - shots.mean) * rate, conversion:makes - attempts*rate, rate, attempts, makes};
   }
-  return {games, table, matchup, threes};
+  return {games, table, matchup, threes, efficiency, recent};
 }
 
 function createFormView(host, data, images) {
@@ -67,7 +113,8 @@ function createFormView(host, data, images) {
   const extra = ['or','dr','stl','blk'];
   const periods = [[0,'Season'],[10,'Last 10'],[5,'Last 5']];
   const codes = Object.keys(data.teams);
-  const dayText = d => new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  const dayFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  const dayText = d => dayFormat.format(new Date(d+'T12:00:00Z'));
   const decimal = (n,k) => Number.isFinite(n) ? n.toFixed(1)+(k==='pct'?'%':'') : '—';
   const signed = (n,d=1) => (Math.abs(n)<.5*10**-d?'':n<0?'−':'+') + Math.abs(n).toFixed(d);
   const rank = r => r.rank ? (r.end>r.rank?'T':'')+'#'+r.rank : '—';
@@ -103,6 +150,127 @@ function createFormView(host, data, images) {
       groups.every(g=>miss(s.mae[g])&&rate(s.pick?.[g])&&rate(s.target?.[g]?.t)&&rate(s.target?.[g]?.o))?s:null;
   }catch{return null}})(data.scorecard);
   let chosen='pm', windowSize=0, activeDate, index, experiment, available, stat='fp';
+  const views=[['duel','Ratings'],['box','Box scores'],['league','League ranks']];
+  const metrics=[
+    {key:'ortg',short:'ORtg',name:'Offensive rating',help:'Points scored'},
+    {key:'drtg',short:'DRtg',name:'Defensive rating',help:'Points allowed'},
+    {key:'net',short:'Net',name:'Net rating',help:'Points scored minus points allowed'}
+  ];
+  let view='duel', game='*', sort='net', reverse=false;
+  const ratingValue=(row,key)=>row.value==null?'—':key==='net'?signed(row.value):decimal(row.value);
+  const record=r=>r.gp?`${r.wins}–${r.gp-r.wins}`:'—';
+  const crest=(t,size)=>images[t]?`<img alt="" src="${images[t]}" width="${size}" height="${size}" draggable="false">`:'';
+  const club=t=>data.teams[t][2];
+  const icon=path=>`<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const viewIcons={duel:'M3 18V8m6 10V4m6 14v-7m6 7V6',box:'M3 4h18v16H3zM3 10h18M3 15h18M10 10v10',league:'M3 8h5v12H3zM8 4h8v16H8zM16 12h5v8h-5z'};
+  function streak(r) {
+    const games=r.last.map(g=>{
+      const win=g.for.pts>g.against.pts;
+      const title=`${dayText(g.date)} vs ${g.opponent} · ${win?'Won':'Lost'} ${g.for.pts}–${g.against.pts}`;
+      return `<span title="${title}" class="${win?'fm-win':'fm-loss'}" aria-label="${title}">${win?'W':'L'}</span>`;
+    }).join('');
+    return `<span class="fm-streak" role="group" aria-label="Last ${r.last.length} games, oldest first">${games}</span>`;
+  }
+  function badge(row) {
+    const tone=!row.rank?'':row.rank<=5?' fm-top':row.rank>25?' fm-low':'';
+    return `<small class="fm-rank${tone}">${rank(row)}</small>`;
+  }
+  function rail(row) {
+    const width=row.rank?(31-row.rank)/30*100:0;
+    return `<span class="fm-rail" aria-hidden="true"><i style="width:${width.toFixed(3)}%"></i></span>`;
+  }
+  function teamBanner(row,location) {
+    const t=row.team, city=data.teams[t][0].slice(0,-nick(t).length).trim();
+    return `<div class="fm-club" aria-label="${data.teams[t][0]}, ${location}">
+      ${crest(t,98)}
+      <div class="fm-name"><span>${city} <i></i> <span class="fm-location">${location}</span></span><h3>${nick(t)}</h3>
+        <div class="fm-recent"><b title="Wins and losses in this window">${record(row)}</b>${streak(row)}</div>
+      </div></div>`;
+  }
+  function trend(teams,metric) {
+    const {key,name}=metric;
+    const series=teams.map(team=>{
+      const sample=periods.map(([n])=>index.efficiency(n).get(team)[key]);
+      const games=index.recent(team);
+      return {team,sample,games};
+    });
+    // Both sparklines use the same vertical scale, including the season reference.
+    const values=series.flatMap(r=>[r.sample[0].value,...r.games.map(g=>g[key])]).filter(Number.isFinite);
+    const lo=Math.min(...values), hi=Math.max(...values);
+    const y=v=>hi===lo?22:4+36*(hi-v)/(hi-lo);
+    const plot=({team,sample,games})=>{
+      if(games.length<10||games.some(g=>g[key]==null))return '—';
+      const dots=games.map((g,i)=>[4+192*i/(games.length-1),y(g[key])]);
+      const avg=sample[0].value, desc=games.map(g=>`${dayText(g.date)} vs ${g.opponent}, ${ratingValue({value:g[key]},key)}`);
+      return `<svg class="fm-plot" role="img" aria-label="${team} ${name}, ${desc.join('. ')}" viewBox="0 0 200 44">
+        ${avg==null?'':`<path d="M0 ${y(avg)}h200" stroke="#8192ad" stroke-dasharray="4 4"/>`}
+        <polyline fill="none" stroke="currentColor" stroke-width="2" points="${dots.join(' ')}"/>
+        ${dots.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" fill="currentColor"><title>${desc[i]}</title></circle>`).join('')}
+      </svg>`;
+    };
+    const line=r=>{
+      const [season,,five]=r.sample;
+      const delta=five.value==null||season.value==null?null:five.value-season.value;
+      const edge=(key==='drtg'?-1:1)*delta;
+      const tone=edge>=.05?'fm-up':edge<=-.05?'fm-down':'';
+      return `<tr><th scope="row">${r.team}</th>${r.sample.map((s,i)=>`<td class="${windowSize===periods[i][0]?'fm-current':''}">${ratingValue(s,key)} ${badge(s)}</td>`).join('')}
+        <td class="${tone}">${delta==null?'—':signed(delta)}</td><td class="fm-graph">${plot(r)}</td></tr>`;
+    };
+    return `<div class="fm-trend"><table aria-label="${name} across windows">
+      <thead><tr><th scope="col">Team</th>${periods.map(([,label])=>`<th scope="col">${label}</th>`).join('')}
+        <th scope="col">Change</th><th scope="col" class="fm-graph">Last 10 games</th></tr></thead>
+      <tbody>${series.map(line).join('')}</tbody></table>
+      <p>Change compares the last 5 with the season. ${key==='drtg'?'Lower':'Higher'} is better. Charts show the last 10 games, with the season average dashed.</p>
+    </div>`;
+  }
+  function duel([away,home,tip],rows) {
+    const a=rows.get(away), h=rows.get(home);
+    const line=(row,m)=>`<span class="fm-result">
+      ${badge(row)}<b>${ratingValue(row,m.key)}</b>${rail(row)}
+    </span>`;
+    const comparison=m=>{
+      const id=[away,home,m.key].join('-');
+      const say=r=>`${r.team} ${ratingValue(r[m.key],m.key)}, rank ${rank(r[m.key])}`;
+      return `<details class="fm-split fm-${m.key}" data-fm-card="${id}"${opened(id)?' open':''}>
+        <summary class="fm-line" aria-label="${m.name}. ${say(a)}. ${say(h)}. Compare windows.">
+          ${line(a[m.key],m)}
+          <span class="fm-type" title="${m.short} · ${m.help} per 100 estimated possessions">
+            <span>${m.name}</span><abbr aria-label="${m.name}">${m.short}</abbr>${icon('M6 9l6 6 6-6')}
+          </span>
+          ${line(h[m.key],m)}
+        </summary>
+        ${trend([away,home],m)}
+      </details>`;
+    };
+    return `<article class="fm-match fm-duel" aria-label="${away} at ${home}, ${timeET(tip)}">
+      <div class="fm-banner" style="--away:${club(away)};--home:${club(home)}">
+        ${teamBanner(a,'Away')}
+        <div class="fm-tip"><b>VS</b><span>${timeET(tip)}</span></div>
+        ${teamBanner(h,'Home')}
+      </div>
+      <div class="fm-lines">${metrics.map(comparison).join('')}</div></article>`;
+  }
+  function leaderboard(rows) {
+    const direction=(sort==='drtg'?-1:1)*(reverse?-1:1);
+    const sorted=[...rows.values()].sort((a,b)=>{
+      const x=a[sort].value, y=b[sort].value;
+      if(x==null||y==null)return (x==null)-(y==null)||a.team.localeCompare(b.team);
+      return direction*(y-x)||a.team.localeCompare(b.team);
+    });
+    const header=m=>{
+      const on=m.key===sort, order=direction>0?'descending':'ascending';
+      return `<th scope="col" aria-sort="${on?order:'none'}"><button type="button" data-fm-sort="${m.key}" aria-label="Sort by ${m.name}" title="${m.name} · ${m.help} per 100 estimated possessions">${m.short} ${icon(on?(direction>0?'M12 4v16M5 13l7 7 7-7':'M12 20V4M5 11l7-7 7 7'):'M7 9l5-5 5 5M7 15l5 5 5-5')}</button></th>`;
+    };
+    const statCell=(r,{key})=>`<td class="fm-${key}${sort===key?' fm-sort':''}">
+      <div class="fm-value">${rail(r[key])}<b>${ratingValue(r[key],key)}</b>${badge(r[key])}</div>
+    </td>`;
+    return `<div class="fm-ladder"><table aria-label="League ratings, ${periods.find(([n])=>n===windowSize)[1]}">
+      <thead><tr><th scope="col">Team</th><th scope="col" class="fm-record">W–L</th><th scope="col" class="fm-five">Last 5</th>${metrics.map(header).join('')}</tr></thead>
+      <tbody>${sorted.map(r=>`<tr><th scope="row">
+        <div class="fm-id">${crest(r.team,32)}<span>${data.teams[r.team][0]}</span><abbr aria-label="${data.teams[r.team][0]}">${r.team}</abbr></div>
+      </th><td class="fm-record">${record(r)}</td><td class="fm-five">${streak(r)}</td>${metrics.map(m=>statCell(r,m)).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+  }
 
   function context(defense, row) {
     if (row.def.lift == null) return 'Incomplete comparison';
@@ -129,8 +297,8 @@ function createFormView(host, data, images) {
     const active=rows.find(r=>r.n===windowSize);
     const {def,tier}=active;
     const comparison=def.lift==null?'No league rank':signed(def.lift)+'% vs average'+(chosen==='pct'?' ('+signed(def.gap)+' pp)':'');
-    return `<section class="fm-side" aria-label="${data.teams[t][0]} offense vs ${data.teams[opp][0]} defense">
-      <div class="fm-team"><img alt="" src="${images[t]}" width="38" height="38">
+    return `<section class="fm-side" style="--club:${club(t)}" aria-label="${data.teams[t][0]} offense vs ${data.teams[opp][0]} defense">
+      <div class="fm-team">${crest(t,48)}
         <div><h3>${nick(t)}</h3><span>${t} offense vs ${opp} defense</span></div>
         <span class="tier ${tier.toLowerCase()}">${tier==='Neutral'?'No edge':tier}</span>
       </div>
@@ -241,10 +409,35 @@ function createFormView(host, data, images) {
         <p>${adjPick?'Picks: for teams with two or more games in a week, how often the game against the defense rated easier produced more fantasy points. Raw goes by what the defense allows on average, and Adjusted by the new rating.':'Better game picked: for teams with two or more games in a week, how often the game against the defense that allows more fantasy points produced more.'} Target and other games: how often the group beat its own earlier average. Targets use the Form rule. ± is one standard error.</p></section>${adjPick?checks():''}</div>
       <p>Each Monday, using only earlier games, we predict each team’s guard, forward, center and team totals for the week ${adjPick?'five':'four'} ways: the league average, the offense’s own average, what the defense allows, ${adjPick?'':'and '}the offense’s average shifted by how far the defense is from average${adjPick?', and the adjusted ratings. Those weigh every offense, every defense and home court together, then shrink weak effects toward zero':''}. Positions follow ESPN box scores.${cov?` Verified player lines cover ${cov[0]<cov[1]?count(cov[0])+' of':'all'} ${count(cov[1])} games played through ${esc(dayText(data.history.through))}.`:''}</p></details>`;
   }
+  function buttons(items,key,attr,title) {
+    const list=items.map(([value,label])=>{
+      const name=attr==='metric'?names[value]:label;
+      return `<button type="button" data-fm-${attr}="${value}" aria-pressed="${key===value}" title="${name}" aria-label="${attr==='metric'?label+', ':''}${name}">${attr==='view'?icon(viewIcons[value]):''}${label}</button>`;
+    });
+    return `<div class="choices fm-${attr}" role="group" aria-label="${title}">${list.join('')}</div>`;
+  }
+  function gameFilter(games) {
+    if(view==='league'||games.length<2)return '';
+    return `<div class="fm-picker">
+      ${icon('M4 6h16M7 12h10M10 18h4')}
+      <select id="fmGame" aria-label="Filter team form by game">
+        <option value="*">All games (${games.length})</option>
+        ${games.map(([a,h])=>`<option value="${a}"${game===a?' selected':''}>${a} @ ${h}</option>`).join('')}
+      </select>${icon('M6 9l6 6 6-6')}</div>`;
+  }
+  function guide() {
+    return `<details class="fm-guide" data-fm-card="efficiency"${opened('efficiency')?' open':''}>
+      <summary>Per 100 estimated possessions <span>How it works</span></summary>
+      <p><b>ORtg</b> measures points scored. <b>DRtg</b> measures points allowed, so lower is better. <b>Net</b> is ORtg minus DRtg before rounding. A positive net means the team outscored its opponents.</p>
+      <p>We estimate each side’s possessions from field goal attempts − offensive rebounds + player turnovers + 0.44 × free throw attempts. We average the two estimates for each game, then divide total points by total possessions and multiply by 100. Team turnovers are missing from these box scores, so official ratings may differ.</p>
+      <p>Longer bars mean better ranks among all 30 teams. T means a tie before rounding. A dash marks missing data or an incomplete window. Wins and losses cover the selected window. The five most recent results run from oldest to newest.</p>
+    </details>`;
+  }
   function render(date) {
     if (!data.history) {host.innerHTML='<p>Team game logs are unavailable in this edition.</p>';return}
     if(activeDate!==date){
       activeDate=date;
+      game='*';
       index=teamFormIndex(data.history,codes,date);
       // Optional box-score columns are all-or-nothing for the selected history.
       available=Object.keys(labels).filter(k=>!extra.includes(k) || (index.games.length &&
@@ -253,29 +446,58 @@ function createFormView(host, data, images) {
       experiment=evaluateThreePointReplay(index.games);
     }
     const games=data.games[date]||[], cut=index.games.at(-1)?.date;
-    const groups=(items,key,attr,title)=>`<div class="choices" role="group" aria-label="${title}">${items.map(([value,label])=>
-      `<button type="button" data-fm-${attr}="${value}" aria-pressed="${key===value}" title="${attr==='metric'?names[value]:label}" aria-label="${attr==='metric'?label+', '+names[value]:label}">${label}</button>`).join('')}</div>`;
-    host.innerHTML=`<div class="fm-controls${available.length>6?' fm-expanded':''}">${groups(available.map(k=>[k,labels[k]]),chosen,'metric','Team stat')}${groups(periods,windowSize,'span','Rating window')}</div>
-      <div class="fm-note"><div><b>${names[chosen]}</b> · Both offenses per game. #1 means most scored or allowed. T indicates a tie.</div>
-      <div>${cut?'Results through '+dayText(cut)+' · '+index.games.length+' games':'No earlier results'} · <a href="https://www.espn.com/nba/scoreboard" target="_blank" rel="noopener noreferrer">ESPN</a></div></div>
-      ${windowSize===5?'<p class="fm-warning">Five games are a small sample. Positive ratings stop at Watch.</p>':''}
-      ${replay()}${ratings()}
-      ${!cut||!games.length?`<p class="fm-empty">${!games.length?'No games scheduled on '+dayText(date)+'.':'No prior games in the sample.'}</p>`:
-      games.map(([away,home,tip])=>`<article class="fm-match"><div class="fm-vs"><b>${away} at ${home}</b><span>${timeET(tip)}</span></div>
-      <div class="fm-pair">${side(away,home)}${side(home,away)}</div></article>`).join('')}
-      <p class="fm-foot">Each comparison uses the same stat and window for both teams. A dash marks incomplete league coverage. Shooting percentages use total makes divided by attempts. ${chosen==='pm'?'Volume = extra attempts × league shooting rate. Accuracy is the rest of the gap in makes. ':chosen==='pct'?'Ratings use the relative change in accuracy. The gap is also shown in percentage points (pp). ':''}These are team totals. Ratings describe fantasy matchups, independent of game winners.</p>
-      `;
+    const isBox=view==='box', league=view==='league', rows=index.efficiency(windowSize);
+    const list=games.filter(([a])=>game==='*'||game===a);
+    const controls=`<div class="fm-controls">
+      ${buttons(views,view,'view','Team form view')}
+      <div class="fm-options">${gameFilter(games)}${buttons(periods,windowSize,'span','Rating window')}</div>
+    </div>`;
+    const source=`<span class="fm-source">${cut?'Through '+dayText(cut)+'<span class="fm-count"> · '+index.games.length+' games</span>':'No earlier results'} · <a href="https://www.espn.com/nba/scoreboard" target="_blank" rel="noopener noreferrer">ESPN</a></span>`;
+    const info=isBox?`<div class="fm-box-menu">${buttons(available.map(k=>[k,labels[k]]),chosen,'metric','Team stat')}</div>
+      <div class="fm-note"><div><b>${names[chosen]}</b> · #1 means most scored or allowed. T indicates a tie.</div>${source}</div>`:
+      `<div class="fm-note">${guide()}<span class="fm-key"><span>${league?'Sort by any rating':'Select a rating to compare windows'} · </span>#1 is best · Lower DRtg is better</span>${source}</div>`;
+    let content;
+    if(!cut||(!league&&!games.length)){
+      content=`<p class="fm-empty">${!league&&!games.length?'No games scheduled on '+dayText(date)+'.':'No prior games in the sample.'}</p>`;
+    }else if(league)content=leaderboard(rows);
+    else if(isBox)content=list.map(([away,home,tip])=>`<article class="fm-match"><div class="fm-vs"><b>${away} at ${home}</b><span>${timeET(tip)}</span></div>
+      <div class="fm-pair">${side(away,home)}${side(home,away)}</div></article>`).join('');
+    else content=list.map(g=>duel(g,rows)).join('');
+    const warning=windowSize===5?'Five games are a small sample.'+(isBox?' Positive ratings stop at Watch.':''):'';
+    const foot=isBox?`<p class="fm-foot">Each comparison uses the same stat and window for both teams. A dash marks incomplete league coverage. Shooting percentages use total makes divided by attempts. ${chosen==='pm'?'Volume = extra attempts × league shooting rate. Accuracy is the rest of the gap in makes. ':chosen==='pct'?'Ratings use the relative change in accuracy. The gap is also shown in percentage points (pp). ':''}These are team totals. Ratings describe fantasy matchups, independent of game winners.</p>`:'';
+    host.innerHTML=controls+info+(warning?`<p class="fm-warning">${warning}</p>`:'')+content+foot+replay()+ratings();
   }
+  function update(selector) {
+    render(activeDate);
+    host.querySelector(selector)?.focus({preventScroll:true});
+  }
+  host.addEventListener('change',event=>{
+    if(event.target.id!=='fmGame')return;
+    game=event.target.value;
+    update('[id="fmGame"]');
+  });
   host.addEventListener('click',event=>{
     const b=event.target.closest('button');
     if (!b) return;
-    const {fmMetric,fmSpan,fmStat}=b.dataset;
-    if (available?.includes(fmMetric)) chosen=fmMetric;
-    else if (periods.some(([n])=>n===Number(fmSpan))) windowSize=Number(fmSpan);
-    else if (card?.stats.includes(fmStat)) stat=fmStat;
-    else return;
-    render(activeDate);
-    host.querySelector(fmMetric?`[data-fm-metric="${chosen}"]`:fmSpan?`[data-fm-span="${windowSize}"]`:`[data-fm-stat="${stat}"]`)?.focus({preventScroll:true});
+    const {fmMetric,fmSpan,fmStat,fmView,fmSort}=b.dataset;
+    if (views.some(([key])=>key===fmView)) {
+      view=fmView;
+      update(`[data-fm-view="${view}"]`);
+    } else if (metrics.some(({key})=>key===fmSort)) {
+      reverse=sort===fmSort&&!reverse;
+      sort=fmSort;
+      update(`[data-fm-sort="${sort}"]`);
+    } else if (available?.includes(fmMetric)) {
+      chosen=fmMetric;
+      view='box';
+      update(`[data-fm-metric="${chosen}"]`);
+    } else if (periods.some(([n])=>n===Number(fmSpan))) {
+      windowSize=Number(fmSpan);
+      update(`[data-fm-span="${windowSize}"]`);
+    } else if (card?.stats.includes(fmStat)) {
+      stat=fmStat;
+      update(`[data-fm-stat="${stat}"]`);
+    }
   });
   return {render};
 }

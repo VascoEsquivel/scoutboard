@@ -22,6 +22,16 @@ The initial log contains 424 games through December 20, 2026. The tests compare 
 
 The production build computes team attack and defense for the season and the last 10 and 5 finished games from this log. Each team's offense is its own production. Its defense is the other side's production. Shooting percentages divide total makes by total attempts. Team rankings use unrounded averages. Form can rewind the sample to before the selected date. Other screens and fantasy planning use the latest data at their respective cutoffs, including when viewing past matchups.
 
+## Team form ratings
+
+Form uses the same completed games for its box scores, ratings and win–loss records. Each team gets its own last 5 or 10 games, or the full season to date. A game must precede the selected date and fall on or before the history cutoff.
+
+For each side, estimate possessions as `fga − or + tov + 0.44 × fta`. Average the two sides to give both teams the same possession count for that game. The implementation stores this estimate in fiftieths of a possession so summing different games in different orders preserves exact ties. Divide the total points scored (ORtg) or conceded (DRtg) by the total estimated possessions in the window and multiply by 100. Net rating uses the point differential with the same denominator. All three use unrounded totals.
+
+Ranks use the strongest performance first. That means descending ORtg and net, and ascending DRtg. Rank bars show the number of teams at or below that performance, including ties. A missing input, nonpositive possession estimate or incomplete last-N sample leaves the affected rating blank. League ranks require all 30 teams. A chart uses a common vertical scale for both sides of one matchup. The change column always compares the last five games with the season.
+
+These are box-score estimates. ESPN's player turnover total omits team turnovers and free throw attempts only approximate possessions ended. Official play-by-play ratings may differ. The efficiency numbers do not affect fantasy recommendations or player projections. See the [NBA stat glossary](https://www.nba.com/stats/help/glossary) and [hoopR possession estimates](https://hoopr.sportsdataverse.org/articles/basketball-advanced-metrics.html).
+
 ## Player box-score log
 
 **Policy change in v4.2.0.** Up to v4.1.0, Scoutboard checked each player's box-score line and then threw it away. From v4.2.0 it keeps them. `player-log.json` stores each player's public box-score line for each verified game in `history.json`: ESPN player ID, name, ESPN position, minutes and counting stats. These are the numbers ESPN shows in its public box scores. A copy is committed to this public repository with each release, so anyone can read it. For players who did not play, the log keeps only a category code. ESPN's reason text, such as an injury description, is never stored.
@@ -161,3 +171,35 @@ Each edition covers the previous, current and next Monday–Sunday weeks. The ed
 A failed download, disagreement between dates, unconfirmed tip, postponed game, unknown team, duplicate game or invalid time stops the refresh. The importer also stops when the calendar cannot cover the full window or the entire window is empty. The previous schedule stays in place. Rerun the live check once the problem clears. If the feed changes format, compare the reported date with [ESPN’s NBA schedule](https://www.espn.com/nba/schedule) before updating the parser and tests.
 
 The calendar confirms which dates have games. It does not list per-day counts. A single omitted game on a day with other games can therefore escape detection. Check the league schedule for late changes before locking a lineup.
+
+## Player prop watch and forward records
+
+Build with Node 22 or newer. For the daily edition run the existing data refreshes, then
+`node capture-props.mjs`, `node build.mjs` and `node --test test*.mjs`. Building alone
+never creates a prediction record. Capture accepts the first eligible watch per Eastern
+date and matchup before scheduled tip, with a calendar fetched within the past hour.
+It records the actual capture time in UTC. Later changes to the lineup or selection
+can change the displayed watch. The report still grades the original watch.
+
+Include `prop-seed-2027.json` in the release. It contains the six original Dec 31
+pre-tip records. No script updates that file. The build and capture both merge the seed
+with `archive/props-2027.json`, keeping any existing cache entry for the same game.
+Grades are recomputed from verified finals and player boxes. Confirmed absences
+void, missing players and missing games stay ungraded. A rescheduled game on another
+date does not automatically resolve the original record. Over thresholds are model
+benchmarks. The recorded expected rate is the fraction of recent appearances above
+that threshold. Treat observed vs expected as descriptive, especially with small samples.
+
+The existing Actions cache includes archive/. It is best-effort storage, scoped to
+the repository and branch. Old entries can expire after inactivity or be evicted
+under storage pressure. A failed save, cache deletion or a change to the cache paths
+or key can interrupt continuity. A clean checkout recovers the seed only. Later
+cache-only records may be lost permanently. Preserve additional original records in
+a reviewed release backup before discarding a cache. Never reconstruct lost picks
+from final scores. No workflow write permission is needed for source files.
+
+The Dec 31 fallback in `prop-exclusions.json` holds only the snapshot timestamp,
+edition date and excluded public player IDs. It applies only to that edition when
+there is no newer status log. The full injury log remains cache-only.
+`node replay-props.mjs --save` refreshes the separate experimental historical
+comparison in `prop-replay.json`. This never populates the forward report.

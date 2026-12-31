@@ -1,3 +1,74 @@
+/* Shared broadcast typography and navigation. Use local faces for offline copies. */
+@font-face{font-family:"Scout Display";src:local("Impact"),local("Haettenschweiler"),local("Avenir Next Condensed Bold"),local("Arial Narrow Bold"),local("Roboto Condensed Bold");font-weight:700}
+@font-face{font-family:"Scout Fallback";src:local("Arial Bold"),local("Arial-BoldMT"),local("Roboto Bold"),local("Roboto-Bold"),local("Helvetica-Bold"),local("Liberation Sans Bold");font-weight:700;size-adjust:74%}
+:root{
+ --headline:"Scout Display","Scout Fallback",var(--display);
+ --digits:Bahnschrift,"DIN Alternate","Segoe UI Variable Display",var(--display);
+ --score:var(--digits);
+ --floor:#0a0d13;--panel:#131822;--raised:#1d2430;--edge:#2d3542;--line:#252d3a;
+ --orange:#ff793c;--hot:#ffa16b;--mint:#61e3c3;
+}
+body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transparent)}
+.bar{background:#10141d;border-color:#28303d}
+.bar .brand{font:700 1.78rem/1 var(--headline);text-transform:uppercase;letter-spacing:.02em;gap:8px}
+.bar .brand span{transform:skew(-9deg)}
+.bar .brand svg{width:35px;height:35px}
+.bar #release{background:#181e29;color:#aab7c9;border-color:#343e4e;font-size:.685rem}
+.bar #release:hover{border-color:var(--hot);color:var(--hot)}
+.bar .actions .soft{padding-inline:9px}
+.bar .actions .plain{background:#202633;border-color:#394250}
+.bar .actions :is(.plain,.soft):hover{background:#293241}
+.bar .top nav button[aria-pressed=true]{color:var(--hot)}
+.bar .top nav button[aria-pressed=true]:after{box-shadow:0 -2px 15px #ff713965}
+.bar .top nav button[data-scope=fantasy]:not([aria-pressed=true]) svg{color:inherit}
+.bar nav .nav-short{display:none}
+.intro #heading{font:700 clamp(2rem,2.75vw,2.6rem)/1.1 var(--headline);text-transform:uppercase;letter-spacing:.015em}
+.intro #heading:before{content:"";display:inline-block;width:.145em;height:.81em;margin:0 .49em 0 .1em;background:var(--orange);transform:skew(-13deg);box-shadow:.195em 0 #ff793c77;vertical-align:-.01em}
+.facts{color:#a8b5c8}
+.calendar,.field,.choices,#find{background:#131923;border-color:var(--edge)}
+.calendar{height:43px}
+.datefield i:first-child{color:var(--hot)}
+.datefield{border-color:var(--edge)}
+.choices:is(#display,#windows,.fm-span) button[aria-pressed=true]{background:#303b4e}
+
+/* Carry the same team treatment into the primary matchup and position picks. */
+@media screen {
+ .feature{
+  background:linear-gradient(111deg,#192231,#151b26 52%,color-mix(in srgb,var(--club) 36%,#111722));
+  border-color:color-mix(in srgb,var(--club) 24%,#343c47)
+ }
+ .feature:hover{border-color:color-mix(in srgb,var(--club) 64%,#495267)}
+ .feature .visual:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(111deg,transparent 40%,#ffffff0c 40% 45%,transparent 45% 47%,#ffffff19 47% 48%,transparent 48% 50%,#ffffff0f 50% 84%,transparent 84%)}
+ .feature .visual:after{background:linear-gradient(90deg,#151b26,transparent 38%)}
+ .feature .visual>.crest{filter:drop-shadow(0 1px 1px #ffffff66) drop-shadow(0 14px 13px #04060b75)}
+ .feature h2,.feature h2.long{font-family:var(--headline);font-weight:700;letter-spacing:.013em;text-transform:uppercase;line-height:1.08;transform-origin:left;transform:skew(-5deg);text-wrap:balance}
+ .feature .eyebrow{background:color-mix(in srgb,currentColor 11%,transparent);border-radius:6px;padding:5px 9px;font-size:.73rem}
+ .feature .matchtxt:before{display:none}
+ .feature .inspect{padding:5px 10px;border-radius:6px;background:#0b101b99;color:#fff}
+ .statline strong,.minigap,.lead-num b,.bigtable .cell b{letter-spacing:-.016em}
+ .bigtable .cell b{font-family:var(--digits)}
+ .bigtable tbody :is(.sticky,.rec){background:#171d28}
+ .bigtable thead th{background:#1d2533}
+ #board{background:var(--panel)}
+ .sides .secondary{background:linear-gradient(106deg,color-mix(in srgb,var(--club) 14%,#141b26),#141a24 61%)}
+ .sides .secondary:hover{background:linear-gradient(106deg,color-mix(in srgb,var(--club) 21%,#141b26),#19202c 64%)}
+ .secdata b{letter-spacing:-.015em}
+ .lead-item{background:linear-gradient(115deg,color-mix(in srgb,var(--club) 17%,#151c29),#151b26 75%);border-color:color-mix(in srgb,var(--club) 20%,#303742)}
+ .lead-side .crest,.sides .crest,.fm-id img,.fm-team img{filter:drop-shadow(0 0 1px #ffffff63) drop-shadow(0 2px 2px #0004)}
+ .lead-side em{font-style:normal}
+ .lead-bar h2{font-weight:750;letter-spacing:-.027em}
+}
+@media(min-width:851px){
+ .feature h2{font-size:clamp(2.1rem,3vw,2.95rem)}
+ .feature h2.long{font-size:clamp(1.85rem,2.7vw,2.65rem)}
+ .lead-item{padding-inline:18px}
+}
+@media(max-width:525px){
+ .feature .eyebrow{padding:4px 6px;font-size:.7rem;letter-spacing:.035em}
+ .feature h2{font-size:clamp(1.7rem,7.6vw,2.1rem)}
+ .feature h2.long{font-size:clamp(1.5rem,6.65vw,2rem)}
+}
+
 /* Seven destinations stay visible without horizontally scrolling the header. */
 .bar .top{gap:clamp(16px,2.1vw,34px)}
 .bar .top nav{gap:clamp(14px,1.7vw,28px)}
@@ -22,19 +93,29 @@
  .bar .actions{grid-column:2;grid-row:1}
  .bar .top nav button{font-size:.876rem}
 }
+@media(max-width:730px){
+ .intro #heading{font-size:clamp(1.33rem,5.65vw,1.87rem);max-width:none}
+ .bar .brand{font-size:1.48rem}
+ .bar .brand svg{width:31px;height:31px}
+ .calendar{height:37px}
+}
 @media(max-width:620px){
- .bar .top{grid-template-rows:52px auto}
- .bar .top nav{display:grid;grid-template-columns:repeat(12,1fr);gap:2px 4px;padding:0 0 8px}
- .bar .top nav button{grid-column:span 3;height:39px;font-size:clamp(.74rem,3.2vw,.9rem);border-radius:7px;letter-spacing:-.01em}
- .bar .top nav button:nth-child(n+5){grid-column:span 4}
- .bar .top nav button[aria-pressed=true]{background:#35221b;color:#ffa475}
- .bar .top nav button[aria-pressed=true]:after{display:none}
- .bar .top nav #count{min-width:16px;padding:1px;font-size:.7rem}
+ .bar .top{grid-template-rows:52px 54px}
+ .bar .top nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;width:calc(100% + 16px);margin-inline:-8px}
+ .bar .top nav button{min-width:0;flex-direction:column;gap:4px;font-size:clamp(.65rem,2.85vw,.8rem);letter-spacing:-.014em;line-height:1.1}
+ .bar .top nav button svg{display:block;width:19px;height:19px}
+ .bar .top nav button[aria-pressed=true]{background:linear-gradient(0deg,#ff793c12,transparent)}
+ .bar .top nav button[aria-pressed=true]:after{inset-inline:10%}
+ .bar .top nav #count{position:absolute;top:3px;right:0;min-width:15px;padding:1px 2px;font-size:.64rem;line-height:1.2;color:#221203;background:var(--hot)}
  .bar .top .actions{gap:5px}
  .bar .top .brand-group{min-width:0}
 }
+@media(max-width:420px){
+ .bar nav .nav-short{display:inline}
+ .bar nav .nav-full{display:none}
+}
 @media(max-width:365px){
- .bar .top .brand{font-size:1.03rem}
+ .bar .top .brand{font-size:1.28rem}
  .bar .top .actions :is(.soft,.plain){width:31px}
  .bar .top .brand svg{width:26px}
  .bar .top .brand-group{gap:4px}

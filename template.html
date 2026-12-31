@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0d11">
+<meta name="theme-color" content="#10141d">
 <meta name="description" content="Compare NBA defenses by position, find matchups for assists, steals and blocks, and plan your fantasy basketball roster.">
 <meta property="og:title" content="Scoutboard · NBA matchup center">
 <meta property="og:description" content="Find the best matchups by position and plan a week of fantasy basketball.">
@@ -22,10 +22,10 @@
   <button id="release" type="button" title="Release notes and update check" aria-label="Scoutboard version {{VERSION}}. Check for updates">v{{VERSION}}</button>
   </div>
   <nav aria-label="Main navigation">
-   <button data-scope="slate"><i data-icon="grid"></i>Matchups</button>
+   <button data-scope="slate" aria-label="Matchups"><i data-icon="grid"></i><span class="nav-full">Matchups</span><span class="nav-short">Games</span></button>
    <button data-scope="form"><i data-icon="trend"></i>Form</button>
    <button data-scope="court"><i data-icon="floor"></i>Court</button>
-   <button data-scope="league"><i data-icon="list"></i>All teams</button>
+   <button data-scope="league" aria-label="All teams"><i data-icon="list"></i><span class="nav-full">All teams</span><span class="nav-short">Teams</span></button>
    <button data-scope="fantasy"><i data-icon="jersey"></i>Fantasy</button>
    <button data-scope="lock"><i data-icon="lock"></i>Lock-In</button>
    <button data-scope="saved" aria-label="Watchlist"><i data-icon="star"></i>Saved <span id="count" hidden></span></button>
@@ -54,10 +54,11 @@
   </div>
  </section>
  <div id="callout" hidden></div>
- <section id="formView" aria-label="Team production and opponent allowances" hidden></section>
+ <section id="formView" aria-label="Team ratings, league ranks and box scores" hidden></section>
  <section id="courtView" aria-label="Interactive position comparison" hidden></section>
  <section id="lockView" aria-label="Sleeper Lock-In decision" hidden></section>
  <section id="fantasy" aria-label="Fantasy roster and matchup planner" hidden></section>
+ <section id="propWatch" aria-label="Player prop watch" hidden></section>
  <section id="insights" aria-label="Recommended matchups"></section>
  <section id="leaders" aria-label="Most allowed by position" hidden></section>
  <section id="board" aria-label="NBA defense rankings">
@@ -91,7 +92,7 @@
   <div id="releaseStatus" role="status" aria-live="polite"></div>
   <a id="latestRelease" href="https://vascoesquivel.github.io/scoutboard/" hidden>Open latest version</a>
   <h3>What’s new</h3>
-  <p>Position numbers now come from ESPN’s box scores. Those list only guards, forwards and centers, so three position buttons replace the five. Each position matchup also shows an adjusted gap: how much more or less that group gets against a defense once its opponents and home court are taken out, and how likely that gap is to be real. Weekly picks read Edge, Lean or Toss-up. Form’s report card tests the adjusted gaps, the pick chances and position Targets against real results. Until one passes, it reads “under review”, or Toss-up for a pick.</p>
+  <p>Team form opens with offensive, defensive and net ratings for both teams. Compare the full season with the last 10 or 5 games. League ranks lets you sort all 30 teams by any rating. Box scores keeps the original stat comparisons and matchup labels.</p>
   <h3>Data coverage</h3>
   <div id="editionInfo"></div>
   <p>Software and data update separately. Form uses completed games from ESPN. Team ratings use completed box scores. Position numbers and adjusted gaps use ESPN’s player lines from the same games. Tracking and pick-and-roll figures have separate cutoffs.</p>

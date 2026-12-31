@@ -350,6 +350,7 @@ function makeTable(){
 let courtBoard,lockCoach,formBoard;
 function render(resetScroll=false){
  renderControls();
+ renderProps();
  syncBookmark();
  const planning=['fantasy','court','lock','form'].includes(state.scope);
  $('filters').hidden=planning;
@@ -363,7 +364,7 @@ function render(resetScroll=false){
    $('callout').hidden=true;
    const tool=state.scope;
    $('heading').textContent={court:'Matchup court',lock:'Lock or wait?',fantasy:'Fantasy planner',form:'Team form'}[tool];
-   const detail=tool==='lock'?'Manual scenarios':tool==='form'?(D.history?'Final games through '+dateText(D.history.through):'No game log'):D.dv?'Position stats through '+dateText(D.positionDate):'No position stats';
+   const detail=tool==='lock'?'Manual scenarios':tool==='form'?(D.history?todays().length+' game'+(todays().length===1?'':'s'):'No game log'):D.dv?'Position stats through '+dateText(D.positionDate):'No position stats';
    $('facts').innerHTML=['NBA '+D.season,detail,'Eastern time'].join('<i></i>');
    const alerts=[];
    if(nowET>dates.at(-1))alerts.push('Calendar expired. All dates shown are historical.');
@@ -518,7 +519,7 @@ function guide(){
  <p>Fantasy points (FP) combine all opposing guards, forwards or centers, using available stats only. Individual bonuses, fouls and shooting adjustments are excluded. Category formats show one counting stat at a time. Select a game for the supporting numbers. See ${a('https://github.com/VascoEsquivel/scoutboard#scoring-formats','scoring sources and coverage')}.</p>
  <p>Connect Sleeper in Fantasy to read a team from your NBA league. Your browser requests public league and roster data from Sleeper. The linked team is stored separately from your local roster. Use Manage to change the auto-refresh preference or disconnect.</p>
  ${position}<h3>Recommendation rules</h3>
- <p>Rank #1 gives up the most. Equal averages share a rank. The league baseline is the simple mean of the 30 team rates. The thresholds use relative gaps, even where the displayed gap is in percentage points (pp).</p>
+ <p>For allowances, rank #1 gives up the most. Equal averages share a rank. The league baseline is the simple mean of the 30 team rates. The thresholds use relative gaps, even where the displayed gap is in percentage points (pp).</p>
  <div class="rule"><span class="tier target">Target</span><p>At least 5% above the mean and top five allowed. Top ten also qualifies at that same gap if the offense is above average and top ten in the same stat.</p></div>
  <div class="rule"><span class="tier watch">Watch</span><p>Top ten and at least 2% above the mean. A sample under eight games caps the rating here.</p></div>
  <div class="rule"><span class="tier tough">Tough</span><p>Among the ten lowest allowances and at least 5% below average.</p></div>
@@ -526,6 +527,8 @@ function guide(){
  <p>Recommendations prioritize the rating, then ${model?'the adjusted gap for positions and the defensive rank for team totals':'the defensive rank'}. A matching top-ten offense can add two rank places for sorting, and the relative gap breaks close ties. The cards show the top category for each defense in the current view. Team offense is compared only for the same box-score metric. Positions are ranked against the same position. Individual production also depends on playing time and role.</p>
  <h3>Coverage &amp; sources</h3>
  <p>${D.calendarSource?a('https://www.espn.com/nba/schedule','ESPN schedule'):a('https://www.nba.com/schedule','NBA schedule')} for ${dateText(dates[0])} to ${dateText(dates.at(-1),false,true)}. Times are Eastern. Check the ${a('https://www.nba.com/schedule','NBA calendar')} before locking a score. Matchups uses ${D.sources.box?a(D.sources.box,'ESPN completed team box scores'):a(nba+'opponent','NBA opponent box scores')+' and '+a(D.sources.attack.pm,'StatRankings offense')} through ${dateText(D.boxDate)}. A team's last five can be noisy.</p>
+ <h3>Team form</h3>
+ <p>Ratings compare points scored (ORtg) and allowed (DRtg) per 100 estimated possessions. Net rating is the difference. #1 is best for all three, so a lower DRtg ranks higher. The colored bars show rank. Box scores keeps the fantasy convention, where #1 allows the most.</p>
  <p>Form compares team totals from ${a('https://www.espn.com/nba/scoreboard','ESPN final scores')} in the same window for offense and opponent. Historical dates stop before that day’s games. The NBA Cup championship is excluded. Form and the other tabs have separate cutoffs.</p>
  <p>Court compares guards, forwards and centers. Lock-In uses actual or hypothetical scores you enter. Sleeper roster labels show a snapshot only. Lock-In cannot confirm eligibility, injuries or previous locks. Confirm every move in ${a('https://support.sleeper.com/en/articles/6522833-lock-in-mode-details','Sleeper')}.</p>
  <p>${D.dv?`Position numbers add up ${a(D.sources.positions,'ESPN’s box-score lines')} for opposing guards, forwards and centers per game through ${dateText(D.positionDate)}. `:''}PTS = points, REB = rebounds, AST = assists, 3PM = threes made, STL = steals, BLK = blocks and TOV = turnovers. OREB and DREB are offensive and defensive rebounds.</p>

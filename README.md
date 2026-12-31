@@ -1,8 +1,8 @@
-# Scoutboard · v4.4.1
+# Scoutboard · v4.5.0
 
 [Matchups](https://vascoesquivel.github.io/scoutboard/) · [Form](https://vascoesquivel.github.io/scoutboard/#form) · [Court](https://vascoesquivel.github.io/scoutboard/#court) · [Fantasy planner](https://vascoesquivel.github.io/scoutboard/#fantasy) · [Lock-In](https://vascoesquivel.github.io/scoutboard/#lock)
 
-**Form** puts the two offenses side by side for every game. Compare points, assists, rebounds, offensive and defensive rebounds, steals, blocks, three-point makes, attempts and accuracy over the season or the last 10 or 5 finished games. The REB view also shows the offensive and defensive split. For made threes, see how much of the gap comes from attempts and how much from conversion. Selecting an earlier date excludes that date’s results and all later games. The report card **How good are the matchup ratings?** tests the ratings against real results, week by week.
+**Form** opens with the two teams in each game side by side. Select an offensive, defensive or net rating to compare the season, last 10 and last 5 games. The charts show individual games from oldest to newest. **League ranks** lets you sort all 30 teams by any rating. **Box scores** keeps the original team comparisons, including the rebound split and the breakdown of made threes into volume and accuracy. Choosing an earlier date excludes that day and all later results.
 
 **Court** shows guards, forwards and centers for one offense. Select a position, switch sides or compare the same team's opponents across the whole week. Percentages show the adjusted gap: how much more or less than average that position gets against each defense. The raw allowance stands beside it. A share bar splits what the defense allows between guards, forwards and centers, one stat at a time.
 
@@ -11,6 +11,12 @@
 Scoutboard helps you find which NBA defenses allow the most assists, steals, blocks, threes, rebounds and points. Select a game or compare all 30 teams. Switch to **All 3** to compare guards, forwards and centers side by side, then select a cell for the matchup breakdown. The watchlist, rankings and fantasy calendar work entirely in the browser.
 
 Select the version beside the logo to compare the installed build with the published version and check the dates covered by the data. The version check requests a small public file from GitHub Pages. It sends no roster or league settings.
+
+## What's new in v4.5.0
+
+- **Team ratings.** ORtg measures points scored per 100 estimated possessions. DRtg measures points allowed on the same scale. Net is the difference. The best team ranks first, so lower DRtg is better. [Read how Scoutboard estimates possessions](DATA.md#team-form-ratings).
+- **Matchup cards.** Filter by game, compare ranks and check both records. The five result markers run from oldest to newest. Hover over one for the score.
+- **Navigation.** The phone layout puts all seven views in one row. The two historical model reports now follow the games in Form.
 
 ## What's new in v4.4.1
 
@@ -75,7 +81,7 @@ Scoring references include [Sleeper modes](https://support.sleeper.com/en/articl
 
 ## Reading the board
 
-- **#1** means the defense allows the most of the selected stat. The raw gap compares its allowance with the average across all 30 defenses.
+- In allowance tables, **#1** means the defense allows the most of the selected stat. The raw gap compares its allowance with the average across all 30 defenses. Form’s efficiency ratings rank the strongest team first.
 - The **adjusted gap** estimates how much of that is the defense itself, for all guards, all forwards or all centers. It is usually smaller than the raw gap. **Likely real** is the chance that it has the sign shown.
 - For positions, **Target** means top five allowed to the whole group and at least 5% above average. **Watch** means top ten and at least 2% above. **Tough** means among the ten lowest and at least 5% below. These use raw allowances and need an adjusted gap in the same direction. That gap can still be small, so read the two together.
 - Position numbers add up all opposing guards, forwards or centers per game, by ESPN's position for each player. PG and SG share one number, and so do SF and PF. They cannot predict an individual player's box score.

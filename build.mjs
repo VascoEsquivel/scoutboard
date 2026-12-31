@@ -1,3 +1,6 @@
+import {grade,withSeed} from './prop-records.mjs';
+import {existsSync} from 'node:fs';
+import {watches} from './props.mjs';
 import {readFileSync as read, writeFileSync as write} from "node:fs";
 import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
@@ -110,6 +113,19 @@ return data;
 }
 export function assemble(options={}){
 const data=assembleData(options);
+if(data.model && data.playerForm){
+  try{
+    let status='';
+    try{status=read('status-log.ndjson','utf8')}catch(e){if(e.code!=='ENOENT')throw e}
+    const log=JSON.parse(read(options.playerLog??'player-log.json','utf8'));
+    data.props=watches(data,log,status);
+    if(!options.playerLog){
+      const file='archive/props-2027.json';
+      data.propHistory=grade(withSeed(existsSync(file)?JSON.parse(read(file,'utf8')):{}),data.history,log);
+      if(existsSync('prop-replay.json'))data.propReplay=JSON.parse(read('prop-replay.json','utf8'));
+    }
+  }catch(e){options.warn?.(warning('Player watches unavailable: '+e.message))}
+}
 const {teams,games,box}=data, ids=Object.keys(teams);
 assert.equal(ids.length,30);
 const marks=JSON.parse(read('logos.json','utf8'));
@@ -143,10 +159,10 @@ const {version}=JSON.parse(read('version.json','utf8'));
 assert.match(version,/^\d+\.\d+\.\d+$/);
 const tpl=read("template.html","utf8").replaceAll('{{VERSION}}',version);
 const assets=files=>files.map(file=>read(file,'utf8')).join('\n');
-const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css','sleeper.css','projections.css']))
+const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css','sleeper.css','projections.css','props.css']))
 .replace('/*PAYLOAD*/',()=>embed(data)).replace('/*LOGOS*/',()=>embed(logos))
 .replace('/*ENGINE*/',()=>read('engine.js','utf8'))
-.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['model-runtime.js','roster-import.js','projections.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js']))
+.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['model-runtime.js','roster-import.js','projections.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js','prop-view.js']))
 .replace('/*APP*/',()=>read('app.js','utf8'));
 return final;
 }

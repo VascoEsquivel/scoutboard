@@ -37,6 +37,104 @@ test('a partial league table cannot produce a rating, and no same-day data is us
   assert.equal(early.matchup('OKC','PHI','pm',0).tier,'Unrated');
   assert.equal(teamFormIndex(history,codes,'2026-10-20').games.length,0);
 });
+test('ratings use shared possession totals and the correct rank direction for each team and window',()=>{
+  const poss=s=>s.fga-s.or+s.tov+.44*s.fta;
+  const reversed=teamFormIndex({...history,games:history.games.slice().reverse()},codes,'2026-12-19');
+  for(const n of [0,10,5]){
+    const rows=[...reversed.efficiency(n).values()];
+    assert.equal(rows.length,30);
+    for(const r of rows){
+      const games=index.games.filter(g=>[g.away,g.home].includes(r.team)).slice(-n);
+      const pairs=games.map(g=>g.away===r.team?[g.a,g.h]:[g.h,g.a]);
+      const total=pairs.reduce((sum,[a,b])=>sum+(poss(a)+poss(b))/2,0);
+      const points=i=>pairs.reduce((sum,sides)=>sum+sides[i].pts,0);
+      assert.equal(r.gp,games.length);
+      assert.equal(r.wins,pairs.filter(([a,b])=>a.pts>b.pts).length);
+      assert.deepEqual(Array.from(r.last,g=>g.date),games.slice(-5).map(g=>g.date));
+      near(r.ortg.value,100*points(0)/total);
+      near(r.drtg.value,100*points(1)/total);
+      near(r.net.value,100*(points(0)-points(1))/total);
+      for(const k of ['ortg','drtg','net']){
+        const better=rows.filter(o=>k==='drtg'?o[k].value<r[k].value:o[k].value>r[k].value);
+        assert.equal(r[k].rank,1+better.length);
+      }
+    }
+  }
+});
+test('efficiency respects the history cutoff, ignores game day and keeps exact ties',()=>{
+  const line=pts=>({fga:86,or:10,tov:13,fta:25,pts});
+  const games=Array.from({length:15},(_,i)=>({
+    date:'2026-11-01',away:codes[2*i],home:codes[2*i+1],a:line(110),h:line(100)
+  }));
+  games.push({...games[0],date:'2026-11-02',a:line(145)});
+  for(const [through,date] of [['2026-11-01','2026-11-03'],['2026-11-02','2026-11-02']]){
+    const form=teamFormIndex({through,games},codes,date), rows=form.efficiency(0);
+    const away=rows.get(codes[0]),home=rows.get(codes[1]);
+    assert.equal(away.ortg.value,110);
+    assert.equal(away.ortg.rank,1);
+    assert.equal(away.drtg.rank,1);
+    assert.equal(away.drtg.end,15);
+    assert.equal(home.drtg.rank,16);
+    assert.equal(home.net.value,-10);
+    assert.equal(form.recent(codes[0]).length,1);
+    assert.equal(form.recent(codes[1])[0].drtg,110);
+    assert.equal(form.efficiency(5).get(codes[0]).net.value,null);
+  }
+});
+test('missing or zero possessions never create a partial rating or a misleading league rank',()=>{
+  const games=index.games.slice(), g=games.at(-1);
+  for(const patch of [{fta:null},{tov:-1},{fga:undefined},{fga:0,or:0,fta:0,tov:0}]){
+    games[games.length-1]={...g,h:{...g.h,...patch}};
+    const form=teamFormIndex({...history,games},codes,'2026-12-19');
+    const other=codes.find(t=>t!==g.home&&t!==g.away);
+    for(const n of [0,5,10]){
+      const rows=form.efficiency(n);
+      assert.equal(rows.get(g.away).net.value,null);
+      assert.equal(rows.get(g.home).ortg.value,null);
+      assert.ok(Number.isFinite(rows.get(other).drtg.value));
+      assert.equal(rows.get(other).drtg.rank,undefined);
+      near(form.table('pts',n,'against').index.get(g.away).value,index.table('pts',n,'against').index.get(g.away).value);
+    }
+  }
+});
+test('Form opens on ratings, filters games, restores all on date change and sorts the whole league',()=>{
+  const events={},host={addEventListener(k,fn){events[k]=fn},querySelector(){return null}};
+  const games={'2026-12-19':[['POR','CHA','18:00'],['MEM','LAL','20:00']],'2026-12-20':[['GSW','DET','20:00']],'2026-12-24':[]};
+  const form=createFormView(host,{teams,history,games},{});
+  const click=dataset=>events.click({target:{closest:()=>({dataset})}});
+  form.render('2026-12-19');
+  assert.match(host.innerHTML,/data-fm-view="duel" aria-pressed="true"/);
+  assert.match(host.innerHTML,/Offensive rating.+POR.+CHA.+Compare windows/);
+  assert.match(host.innerHTML,/Defensive rating across windows/);
+  assert.match(host.innerHTML,/Net rating across windows/);
+  assert.match(host.innerHTML,/class="fm-plot"/);
+  events.change({target:{id:'fmGame',value:'MEM'}});
+  assert.doesNotMatch(host.innerHTML,/POR at CHA/);
+  assert.match(host.innerHTML,/MEM at LAL/);
+  click({fmSpan:'5'});
+  click({fmView:'league'});
+  const order=()=>Array.from(host.innerHTML.matchAll(/<div class="fm-id">.*?<abbr [^>]+>([A-Z]+)<\/abbr>/g),m=>m[1]);
+  const sorted=key=>[...index.efficiency(5).values()].sort((a,b)=>a[key].rank-b[key].rank||a.team.localeCompare(b.team)).map(r=>r.team);
+  assert.deepEqual(order(),sorted('net'));
+  click({fmSort:'drtg'});
+  assert.deepEqual(order(),sorted('drtg'));
+  click({fmSort:'drtg'});
+  assert.equal(order()[0],sorted('drtg').at(-1));
+  click({fmSort:'ortg'});
+  assert.deepEqual(order(),sorted('ortg'));
+  click({fmView:'box'});
+  assert.match(host.innerHTML,/MEM offense vs LAL defense/);
+  assert.doesNotMatch(host.innerHTML,/POR offense vs CHA defense/);
+  click({fmView:'duel'});
+  form.render('2026-12-20');
+  assert.match(host.innerHTML,/GSW at DET/);
+  form.render('2026-12-24');
+  assert.match(host.innerHTML,/No games scheduled/);
+  click({fmView:'league'});
+  assert.equal(order().length,30);
+  assert.doesNotMatch(host.innerHTML,/NaN|undefined|Infinity/);
+});
+
 test('form labels both offenses in order, supports all stat controls and resets on empty dates',()=>{
   const host={addEventListener(k,fn){this.click=fn},querySelector(){return null}};
   const data={teams,history,games:{'2026-12-19':[['POR','CHA','18:00']],'2026-12-24':[]}};

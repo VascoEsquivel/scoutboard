@@ -58,6 +58,7 @@ jobs:
           node refresh-status.mjs || echo "::warning::Injury report not logged this run."
       - name: Test the new edition
         run: |
+          node capture-props.mjs || echo "::warning::No new pre-tip records captured."
           node build.mjs
           node --test test*.mjs
           mkdir public

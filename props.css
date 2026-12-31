@@ -1,0 +1,37 @@
+#propWatch{margin:16px 0;border:1px solid var(--edge);border-radius:16px;background:linear-gradient(110deg,#16333155,transparent 65%),var(--panel);padding:16px}
+#propWatch summary{cursor:pointer;font-weight:650;overflow-wrap:anywhere}
+#propWatch summary::marker,.pw-link,.pw-count b{color:var(--mint)}
+#propWatch p,.pw-pass,#propWatch small,.pw-metric,.pw-link,#propWatch [aria-live]{font-size:.86rem;line-height:1.5;color:var(--mid);margin:7px 0}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:10px;align-items:start;margin-top:14px}
+.pw-game,.pw-pass,.pw-report{border:1px solid var(--edge);border-radius:12px;background:var(--floor);padding:14px;min-width:0}
+.pw-report{margin-top:12px}
+.pw-player,.pw-count,.pw-chart,.pw-game label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pw-player strong{flex:1;min-width:90px}
+.pw-player b{border-radius:7px;background:#ff793d20;color:var(--hot);padding:6px;font-size:.88rem}
+.pw-player .fy-face{width:44px;height:40px}
+.pw-metric,#propWatch .pw-link{display:block}
+#propWatch .pw-link{color:var(--mint);font-size:.8rem}
+.pw-count span,.pw-line{background:var(--raised);border-radius:8px;padding:9px;flex:1;font-size:.83rem}
+.pw-count b{display:block;font-size:1.35rem}
+.pw-chart span{flex:1;text-align:center;font-size:.75rem}
+.pw-chart{align-items:flex-end;gap:3px}
+.pw-chart i,.pw-bar i{display:block;background:var(--mint);border-radius:3px}
+.pw-game input{background:var(--raised);border:1px solid var(--edge);padding:10px;width:120px;border-radius:8px}
+.pw-line{margin-top:6px}.pw-current{outline:1px solid var(--mint)}
+.pw-bar i{height:5px;margin:5px 0}
+.pw-report table{width:100%;min-width:0;font-size:.83rem}
+.pw-report td,.pw-report th{padding:5px;text-align:right}
+.pw-report caption{text-align:left;color:var(--mint)}
+#propWatch summary:focus-visible,#propWatch input:focus-visible{outline:2px solid var(--mint)}
+#propWatch .fy-face{--size:44px;position:relative;display:inline-grid;place-items:center;isolation:isolate;width:var(--size);height:var(--size);flex:0 0 var(--size);vertical-align:middle}
+#propWatch .fy-face .fy-photo{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;visibility:hidden;pointer-events:none}
+#propWatch .fy-face.fy-loaded .fy-photo{visibility:visible;background:linear-gradient(145deg,color-mix(in srgb,var(--club) 40%,#384351),#202936);outline:1px solid #ffffff24;outline-offset:-1px}
+#propWatch .fy-face.fy-loaded .crest{position:absolute;bottom:-2%;right:-6%;padding:1px;width:43%;height:43%;background:#141920;border-radius:50%;box-shadow:0 0 0 1px #38404d;object-fit:contain}
+.pw-main>summary{font-size:1.12rem;letter-spacing:-.02em}
+.pw-main>summary b{display:inline-block;font-size:.78rem;letter-spacing:0;color:var(--mint);background:#72dcbd14;border-radius:16px;padding:5px 10px;margin:4px}
+.pw-count{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+.pw-count span:last-child{grid-column:auto}
+#propWatch .pw-report{overflow-wrap:anywhere}
+#propWatch .pw-report table{display:table;table-layout:fixed;white-space:normal}
+.pw-game[open]{border-color:#47796e}
+.pw-game summary:hover strong,.pw-report summary:hover{color:var(--mint)}

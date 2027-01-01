@@ -15,7 +15,7 @@ export function capture(data,previous,now){
     if(!pick||result[key]||time>=tip)return;
     const [name,team,,stat,x,base,,,,,,,,,,id,values]=pick;
     const line=Math.floor(x);
-    result[key]={date,a,b,tip,at:now.toISOString(),cut:data.boxDate,name,team,id,stat,x,base,line,
+    result[key]={version:"4.6",date,a,b,tip,at:now.toISOString(),cut:data.boxDate,name,team,id,stat,x,base,line,
       expected:values.filter(v=>v>line).length/values.length};
   });
   return result;

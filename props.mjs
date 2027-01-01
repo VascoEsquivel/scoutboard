@@ -1,4 +1,5 @@
 import {parseStatusLog} from './refresh-status.mjs';
+import {impact} from './injury.mjs';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const runtime=['model-runtime.js','projections.js'].map(f=>readFileSync(new URL(f,import.meta.url),'utf8')).join('\n');
@@ -106,14 +107,17 @@ export function watches(data,log,status=''){
   const fallback=JSON.parse(readFileSync(new URL('./prop-exclusions.json',import.meta.url),'utf8'));
   const useFallback=data.date===fallback.date && (!last||last.ts<fallback.ts);
   const blocked=new Set(useFallback?fallback.ids:last?.rows.map(r=>r[0]));
+  const ts=useFallback?fallback.ts:last?.ts;
+  const age=Date.parse(data.calendarFetchedAt)-Date.parse(ts);
+  const fresh=!useFallback&&age>=-3600000&&age<=6*3600000;
   const picks={};
   for(const [date,games] of Object.entries(data.games)){
     if(date<data.date||gap(date,data.history.through)>3)continue;
     picks[date]=games.map(([a,b])=>{
       const p=board.pick(a,b,date,ctx.forecast,ctx.model,blocked);
       if(!p)return null;
-      return [p.name,p.team,p.g,labels[p.i],...[p.projection,p.base,p.minutes,p.sd,p.allowed,p.league,p.actual,p.expected].map(rounded),p.n,p.count,p.games,p.id,p.values];
+      return [p.name,p.team,p.g,labels[p.i],...[p.projection,p.base,p.minutes,p.sd,p.allowed,p.league,p.actual,p.expected].map(rounded),p.n,p.count,p.games,p.id,p.values,impact(data.history,log,p,p.team===a?b:a,fresh?last:null)];
     });
   }
-  return {picks,status:useFallback?fallback.ts:last?.ts};
+  return {picks,status:ts,fresh};
 }

@@ -26,7 +26,11 @@ for(const date of new Set(history.games.map(g=>g.date))){
       if(!row){missed++;continue}
       const stat=labels[p.i],actual=row[[2,3,4,5,7,8][p.i]];
       counts[stat]=(counts[stat]||0)+1;
-      results.push({stat,actual,...p});
+
+      const previous=prior.games.filter(g=>[g.home,g.away].includes(p.team)&&log.games[g.id]).at(-1);
+      const rows=log.games[previous.id].dnp.filter(r=>r[1]===Number(previous.home===p.team)&&r[2]===1).map(r=>[r[0],0]);
+      const scenario=impact(prior,log,p,game.away===p.team?game.home:game.away,{rows});
+      results.push({stat,actual,...p,scenario:shadow(p,scenario)});
     }
   }
   today.forEach(board.learn);
@@ -36,8 +40,10 @@ const rows=[];
 for(const stat of Object.keys(counts)){
   const sample=results.filter(p=>p.stat===stat);
   const mae=k=>sample.reduce((s,p)=>s+Math.abs(p.actual-p[k]),0)/sample.length;
+  console.log(stat,'prior DNP proxy MAE',mae('scenario').toFixed(4),'changed',sample.filter(p=>p.scenario!==p.projection).length);
   rows.push([stat,sample.length,+mae('base').toFixed(3),+mae('projection').toFixed(3)]);
   console.log(stat,'MAE, last ten vs forecast:',mae('base').toFixed(3),mae('projection').toFixed(3));
 }
 if(process.argv.includes('--save'))writeFileSync('prop-replay.json',JSON.stringify({through:history.through,games,missed,rows})+'\n');
 console.log('Exploratory. Latest position mapping, no archived injury screens. Non-appearances excluded.');
+import {impact,shadow} from './injury.mjs';

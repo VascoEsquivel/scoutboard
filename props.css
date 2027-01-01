@@ -35,3 +35,8 @@
 #propWatch .pw-report table{display:table;table-layout:fixed;white-space:normal}
 .pw-game[open]{border-color:#47796e}
 .pw-game summary:hover strong,.pw-report summary:hover{color:var(--mint)}
+.pw-steps{display:flex;gap:6px;margin-bottom:12px}
+.pw-steps span,.pw-context{background:rgba(26,172,151,.09);border:1px solid rgba(26,172,151,.28);border-radius:12px;padding:10px;overflow-wrap:anywhere}
+.pw-steps span{flex:1;text-align:center;font-size:13px}
+.pw-context{margin:10px 0;line-height:1.55}
+.pw-context button{padding:10px;border-radius:8px;background:#0e6259;color:white;cursor:pointer}

@@ -1,82 +1,109 @@
-#nfl {
-  color-scheme:dark;
-  --nf-edge:#333945;
-  --nf-dim:#b9c1ce;
-  --nf-pop:#ffa46f;
-  width:min(100%,1180px);
-  margin:auto;
-  padding:clamp(10px,2vw,24px);
-  font:400 1rem/1.48 var(--text,"Segoe UI",sans-serif);
-  color:#f6f7fb;
-  font-variant-numeric:tabular-nums;
-  overflow-wrap:anywhere;
+/* NFL edition */
+#nfl{--edge:#2c3747;--accent:#ff9357;--sub:#afbdd0;--ink:#f4f7fc;--panel:#151d29;color:var(--ink);color-scheme:dark;max-width:1164px;margin:auto;padding:0 16px 20px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#nfl,#nfl *{box-sizing:border-box;min-width:0}
+#nfl :is(h1,h2,h3,p){margin:0}
+#nfl h1{font-size:clamp(1.9rem,4vw,3rem);line-height:1.15;letter-spacing:-.055em}
+#nfl h2{font-size:1.4rem;letter-spacing:-.035em;margin:14px 0}
+#nfl h3{font-size:1.06rem;letter-spacing:-.025em;margin:8px 0}
+#nfl small,#nfl label,#nfl p{color:var(--sub);font-size:.84rem;font-weight:500;display:block;letter-spacing:0}
+#nfl p{margin:12px 0;font-size:.95rem}
+#nfl :is(input,select,button){font:inherit;font-weight:650;color:var(--ink);background:#182230;border:1px solid #3a475b;border-radius:10px;min-height:44px;padding:8px 13px;cursor:pointer}
+#nfl :is(select,input){display:block;width:100%;margin-top:4px;font-size:1rem;text-overflow:ellipsis}
+#nfl input{cursor:text}
+#nfl :is(select,input,button,summary,article):focus-visible,#nf-content:focus-visible,header a:focus-visible{outline:3px solid #ffac71;outline-offset:2px}
+#nfl button:disabled{opacity:.38;cursor:default}
+#nfl button:hover:not(:disabled),#nfl summary:hover{color:var(--accent);border-color:var(--accent)}
+#nfl .row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+#nfl .mast{border:1px solid var(--edge);border-radius:20px;padding:20px 24px;background:linear-gradient(106deg,#172333 20%,#182232e0 72%,#493028bf),repeating-linear-gradient(107deg,transparent 0 57px,#ffffff38 57px 58px)}
+#nfl .mast>.row:first-child small,#nfl .day{color:var(--accent);font-size:.81rem;text-transform:uppercase;letter-spacing:.105em;font-weight:800}
+#nfl .steps{display:flex;gap:6px}
+#nfl .steps span{font:1.6rem/1 system-ui}
+#nfl .steps button{min-width:44px}
+#nfl .controls{margin-top:16px}
+#nfl .controls label{width:200px}
+#nfl .controls small{margin-left:auto;color:#e5edf9}
+#nfl .ticker{display:flex;gap:8px;padding:10px 3px 8px;overflow:auto;scrollbar-color:#455167 transparent;scrollbar-width:thin;scroll-snap-type:x proximity}
+#nfl .ticker button{flex:none;scroll-snap-align:start;min-width:148px;text-align:left;background:#121a25;border-color:var(--edge)}
+#nfl .ticker span{font-weight:800;font-size:.94rem;display:block;margin-top:3px}
+#nfl .ticker em{font-style:normal;font-weight:400;color:#8a9ab2;margin:0 4px}
+#nfl .views,#nfl .switch{display:flex;gap:4px}
+#nfl .views{border-bottom:1px solid var(--edge);margin-top:8px}
+#nfl .views button{border:0;background:transparent;color:#b2c0d3;border-bottom:3px solid transparent;border-radius:0;min-height:50px;padding-inline:22px;font-size:1.02rem}
+#nfl .views button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#nfl .switch button{font-size:.9rem;padding:8px 14px;border-color:transparent}
+#nfl .switch button[aria-pressed=true]{background:var(--accent);color:#201407}
+#nfl summary{min-height:44px;padding:12px 0;cursor:pointer;font-size:.91rem;font-weight:650}
+#nfl summary::marker{color:var(--accent)}
+#nfl .trust summary{color:var(--sub);font-size:.83rem}
+#nfl .browse{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#nfl .browse label{width:min(100%,360px)}
+#nfl .banner{padding:12px 16px;background:#34291d;color:#ffcf98;border-left:3px solid var(--accent);border-radius:6px}
+#nfl .day{margin:22px 0 10px}
+#nfl .day span{color:var(--sub);margin-left:5px;letter-spacing:.02em}
+#nfl .cards,#nfl .tools,#nfl .metrics{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#nfl .tools{grid-template-columns:1.3fr 1fr 1.4fr 1fr;margin:10px 0 16px}
+#nfl article{border:1px solid var(--edge);background:var(--panel);border-radius:18px;padding:18px;margin-bottom:4px;scroll-margin-top:12px}
+#nfl article+article:not(.cards>article),#nfl .research article+article{margin-top:14px}
+#nfl .team{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:8px;margin-top:10px}
+#nfl .team b{font-size:1.15rem;letter-spacing:-.025em}
+#nfl .team span{font-size:.91rem;color:#c3cee0}
+#nfl .team strong{font-size:1.25rem}
+#nfl .nf-chip{display:inline-block;font-weight:750;border-radius:18px;padding:5px 11px;background:#283649;color:#d3e2f6;font-size:.8rem}
+#nfl .Win{background:#10493b;color:#93f8d5}
+#nfl .Loss{background:#5f2936;color:#ffced5}
+#nfl .Push,#nfl .live{background:#4a321e;color:#ffd3a4}
+#nfl .lead{background:#1d2a3b;padding:14px;border-radius:12px;margin:14px 0 10px;border-left:3px solid #7596c0}
+#nfl .lock{border-color:var(--accent)}
+#nfl .lead .row+.row{margin:6px 0 10px}
+#nfl .lead small{font-size:.79rem}
+#nfl .lead h3{margin:4px 0}
+#nfl .number{text-align:right}
+#nfl .number strong{font-size:1.6rem;letter-spacing:-.04em}
+#nfl .actions{margin:10px 0}
+#nfl .open{color:#ffc094;background:#30251f;border-color:#67452d}
+#nfl article details{border-top:1px solid var(--edge)}
+#nfl .metrics{grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+#nfl .metrics>div{padding:11px;background:#202d3e;border-radius:10px}
+#nfl .metrics strong{display:block;font-size:1.18rem}
+#nfl .metrics.four{grid-template-columns:repeat(4,1fr)}
+#nfl .metrics.two{grid-template-columns:1fr 1fr}
+#nfl .metrics.results{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+#nfl .bars{display:flex;align-items:end;gap:5px;height:96px;margin:12px 0 5px;border-bottom:1px solid #59677e;background:repeating-linear-gradient(to bottom,#ffffff10 0 1px,transparent 1px 24px)}
+#nfl .bars i{flex:1;background:#769bcd;border-radius:4px 4px 0 0}
+#nfl .bars i:nth-last-child(-n+3){background:var(--accent)}
+#nfl .bars i.negative{background:#ec8d9d}
+#nfl .replay{display:grid;grid-template-columns:1.7fr repeat(4,1fr);text-align:right;font-size:.9rem;margin:15px 0}
+#nfl .replay>*{padding:9px 4px;border-bottom:1px solid var(--edge)}
+#nfl .replay>*:nth-child(5n+1){text-align:left}
+#nfl .replay strong{color:#ffc898}
+@media(max-width:780px){
+ #nfl .cards{grid-template-columns:1fr;gap:9px}
+ #nfl .tools{grid-template-columns:1fr 1fr}
+ #nfl .controls label{flex:1;width:auto}
+ #nfl .controls small{flex-basis:100%;margin-top:5px}
+ #nfl .browse label{width:100%}
+ #nfl .switch button,#nfl .views button{flex:auto;padding-inline:6px}
+ #nfl .switch{width:100%}
+ #nfl .mast,#nfl article{padding:14px}
+ #nfl .metrics.four{grid-template-columns:1fr 1fr}
 }
-#nfl, #nfl * {box-sizing:border-box;min-width:0}
-#nfl :is(h2,h3,h4,p) {margin:0;line-height:1.32}
-#nfl h2 {font-size:clamp(1.3rem,4vw,1.9rem);letter-spacing:-.035em}
-#nfl h3,#nfl h4 {font-size:1.14rem;letter-spacing:-.02em}
-#nfl h4 {margin:.4rem 0}
-#nfl p {margin:.6rem 0;color:#ced5df;font-size:.93rem;line-height:1.5}
-#nfl small,#nfl label {display:block;color:var(--nf-dim);font-size:.83rem}
-#nfl b {color:white}
-#nfl :is(article,section,.nf-hero) {
-  padding:clamp(14px,2vw,22px);border:1px solid var(--nf-edge);border-radius:18px;background:#15181e;
+@media(max-width:540px){
+ #nfl{padding:0 10px 16px}
+ #nfl .steps{width:100%}
+ #nfl .steps button:nth-child(2){flex:1}
+ #nfl .controls{margin-top:8px}
+ #nfl .controls select{padding-inline:5px;font-size:.93rem}
+ #nfl .controls label:first-child{flex:1.3}
+ #nfl .controls label:has(option[value="POST"]:checked){flex:1}
+ #nfl .controls:has(option[value="POST"]:checked) label{flex:1 0 100%}
+ #nfl .tools label:nth-child(n+3){grid-column:span 2}
+ #nfl .replay{font-size:.78rem}
+ #nfl .replay>*{padding:9px 2px}
+ #nfl .metrics>div{padding:8px}
+ #nfl .views button{font-size:.95rem}
+ #nfl .switch button{font-size:.82rem;padding-inline:4px}
+ #nfl .metrics strong{font-size:1.05rem}
+ #nfl .metrics small{font-size:.78rem}
+ #nfl .ticker button{min-width:130px}
 }
-#nfl .nf-hero {
-  background:linear-gradient(110deg,#1e232c 30%,#22242bf2 68%,#432d23bf),
-    repeating-linear-gradient(110deg,#14161c 0 39px,#ffffff52 39px 40px);
-  border-top:2px solid #ff864f;
-}
-#nfl .nf-hero>small:first-child,#nfl .nf-day {
-  font-weight:750;text-transform:uppercase;color:var(--nf-pop);letter-spacing:.09em;font-size:.84rem;
-}
-#nfl .nf-day {margin:1.65rem 0 .8rem}
-#nfl .nf-row {display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}
-#nfl .nf-hero .nf-row {margin-top:.4rem}
-#nfl .nf-chip {
-  display:inline-flex;padding:4px 10px;align-items:center;
-  font-size:.81rem;font-weight:700;line-height:1.45;border-radius:99px;
-  background:#303743;color:#e0e7f2;
-}
-#nfl .nf-good {background:#133b34;color:#8ff4d1}
-#nfl .nf-warn {background:#452e1f;color:#ffc187}
-#nfl .nf-bad {background:#48232e;color:#ffa9b9}
-#nfl .nf-controls,#nfl .nf-cards,#nfl .nf-grid {display:grid;gap:12px}
-#nfl .nf-controls {grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));margin-top:1rem}
-#nfl .nf-cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));align-items:start}
-#nfl .nf-pick {margin:.9rem 0;padding:13px;background:#202630;border-radius:12px;font-size:.92rem}
-#nfl .nf-pick small {font-weight:600}
-#nfl .nf-pick>small {margin-top:.5rem}
-#nfl .nf-pick p {margin-bottom:0}
-#nfl .nf-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,5.65rem),1fr));gap:6px;margin:.5rem 0 1rem}
-#nfl .nf-grid>div {background:#20252e;border-radius:9px;padding:9px}
-#nfl strong {display:block;font-size:1.07rem}
-#nfl :is(select,input) {
-  display:block;width:100%;min-height:46px;margin-top:5px;
-  padding:9px 10px;border:1px solid #596375;border-radius:10px;
-  background:#10131a;color:#fafbff;font:inherit;font-size:1rem;text-overflow:ellipsis;
-}
-#nfl select,#nfl summary {cursor:pointer}
-#nfl :is(select,input,summary):focus-visible {outline:3px solid var(--nf-pop);outline-offset:2px}
-#nfl details,#nfl .nf-result {border-top:1px solid var(--nf-edge)}
-#nfl summary {padding:13px 0;min-height:46px;font-size:.93rem;font-weight:650;color:#edeff6}
-#nfl summary::marker {color:var(--nf-pop)}
-#nfl summary:hover,#nfl details[open]>summary {color:var(--nf-pop)}
-#nfl details[open] {padding-bottom:.8rem}
-#nfl details label {margin:.6rem 0}
-#nfl section {margin-top:1.6rem}
-#nfl .nf-result {padding:.8rem 0}
-#nfl .nf-result .nf-row {margin:.35rem 0}
-@media(max-width:450px) {
-  #nfl .nf-controls {grid-template-columns:1fr 1fr;gap:9px}
-  #nfl .nf-controls label:first-child {grid-column:1/-1}
-  #nfl .nf-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #nfl .nf-grid>div:first-child:nth-last-child(3) {grid-column:1/-1}
-}
-#nfl .nf-scout{margin:.8rem 0;padding:12px;border-left:3px solid #81dbbd;background:#112b2b;border-radius:4px 12px 12px 4px}
-#nfl .nf-scout strong{font-size:1.5rem;color:#91ecd0}
-#nfl .nf-bars{display:flex;align-items:end;gap:3px;height:32px;margin:.35rem 0}
-#nfl .nf-bars i{flex:1;background:#62b7a7;border-radius:3px 3px 0 0}
-#nfl .nf-bars i:nth-last-child(-n+3){background:#a3f1da}
-#nfl .nf-note{font-size:.89rem;color:var(--nf-dim)}
-#nfl .nf-feature{color:#8aefd2;font-weight:750;font-size:.88rem;margin-bottom:8px}
+@media(prefers-reduced-motion:reduce){#nfl *{scroll-behavior:auto!important;transition:none!important}}

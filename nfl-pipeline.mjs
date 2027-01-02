@@ -75,9 +75,10 @@ export async function refreshLive(data,previous,get=load,clock=()=>new Date()){
    const [phase,w]=slot.split('/'),week=+w;
    const raw=await get('scoreboard?dates=2026&seasontype='+(phase==='REG'?2:3)+'&week='+week);
    const games=weekGames(raw,week,phase,{});
+   const checkedAt=clock().toISOString();
    for(const g of active.filter(g=>g.phase===phase&&g.week===week)){
      const fresh=games.find(v=>same(v,g));
-     if(!fresh||fresh.timeTBD){updates[g.id]={status:'unavailable'};continue}
+     if(!fresh||fresh.timeTBD){updates[g.id]={status:'unavailable',checkedAt};continue}
      matching.push(fresh);
      if(fresh.status==='checking'){
        try{
@@ -87,7 +88,14 @@ export async function refreshLive(data,previous,get=load,clock=()=>new Date()){
        }catch{ /* Wait for reconciled totals, never turn a missing row into zero. */ }
      }
      const last=updates[g.id]?.status||g.status;
-     if(last!=='final'||fresh.status==='final')updates[g.id]={status:fresh.status,scores:fresh.scores};
+     if(last!=='final'||fresh.status==='final'){
+       const before=updates[g.id];
+       // Reuse the existing schedule stamp between checks that warrant a publication.
+       if(!before||before.status!==fresh.status||['live','checking'].includes(fresh.status)||
+          JSON.stringify(before.scores)!==JSON.stringify(fresh.scores)||
+          (fresh.status==='scheduled'&&start-Date.parse(before.checkedAt||data.asOf)>=20*60000))
+         updates[g.id]={status:fresh.status,scores:fresh.scores,checkedAt};
+     }
    }
  }
  let injury=previous.injury;

@@ -58,3 +58,12 @@ test('a final signal with an unverified summary stays pending',async()=>{
  assert.equal(live.updates[game.id].status,'checking');
  assert.deepEqual(live.records,{});
 });
+
+test('a fast game update stamps only the game checked, leaving another timestamp intact',async()=>{
+ const previous=stateOf(data)
+ previous.updates['991']={status:'live',checkedAt:data.asOf}
+ const live=await refreshLive(data,previous,async()=>scoreboard(game,'STATUS_IN_PROGRESS'),clock)
+ assert.equal(live.updates[game.id].checkedAt,clock().toISOString())
+ assert.equal(live.updates['991'].checkedAt,data.asOf)
+ assert.notEqual(live.updates['991'].checkedAt,live.checked)
+})

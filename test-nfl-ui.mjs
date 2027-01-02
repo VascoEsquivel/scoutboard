@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const source=readFileSync('nfl-ui.js','utf8')
-const helpers=vm.runInNewContext(source.replace('window.renderNFL=function','window.test={reason,currentGame,phaseOf,outcome,validRecord,roundName,explore};window.renderNFL=function')+';window.test',{window:{}})
+const helpers=vm.runInNewContext(source.replace('window.renderNFL=function','window.test={teamMark,reason,currentGame,phaseOf,outcome,validRecord,roundName,explore};window.renderNFL=function')+';window.test',{window:{}})
 const now=Date.parse('2027-01-02T18:00Z')
 const iso=minutes=>new Date(now+minutes*60000).toISOString()
 const g={id:'1',away:'BUF',home:'NYJ',phase:'REG',week:17,status:'scheduled',kick:iso(120),checkedAt:iso(-5)}
@@ -42,4 +42,13 @@ test('strict over and inclusive historical counts differ on ties',()=>{
  const html=helpers.explore({...p,values:[175,200,225]},'200')
  assert.match(html,/1\/3 above · 1 tied/)
  assert.match(html,/200\+<\/small><strong>2 \/ 3/)
+})
+
+test('NFL scoreboard marks use known ESPN codes only and leave names to the adjacent text',()=>{
+  for(const code of 'ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LAC LAR LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WSH'.split(' ')){
+    const mark=helpers.teamMark(code)
+    assert.ok(mark.includes('scoreboard/'+code.toLowerCase()+'.png"'))
+    assert.match(mark,/alt="" width="32" height="32"/)
+  }
+  for(const invalid of ['WAS','LA','../bad',null])assert.equal(helpers.teamMark(invalid),'')
 })

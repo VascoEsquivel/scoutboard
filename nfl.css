@@ -44,7 +44,10 @@
 #nfl .tools{grid-template-columns:1.3fr 1fr 1.4fr 1fr;margin:10px 0 16px}
 #nfl article{border:1px solid var(--edge);background:var(--panel);border-radius:18px;padding:18px;margin-bottom:4px;scroll-margin-top:12px}
 #nfl article+article:not(.cards>article),#nfl .research article+article{margin-top:14px}
-#nfl .team{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:8px;margin-top:10px}
+#nfl .club-mark{display:inline-block;vertical-align:middle;box-sizing:border-box;width:28px;height:28px;object-fit:contain;padding:2px;background:#edf2fa;border-radius:50%;margin-right:8px}
+#nfl .ticker .club-mark{width:21px;height:21px;margin-right:4px;padding:1px}
+#nfl .team .club-mark{width:32px;height:32px;margin:0}
+#nfl .team{display:grid;grid-template-columns:32px 46px minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:10px}
 #nfl .team b{font-size:1.15rem;letter-spacing:-.025em}
 #nfl .team span{font-size:.91rem;color:#c3cee0}
 #nfl .team strong{font-size:1.25rem}

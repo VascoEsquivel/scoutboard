@@ -1,6 +1,11 @@
-/* Scoutboard NFL • no requests or grading in the view. */
+/* Scoutboard NFL • no data fetching or grading in the view. */
 ;(function () {
   'use strict'
+  const clubs = new Set('SEA NE LAR SF CIN TB NO DET NYJ TEN IND BAL PIT ATL CAR CHI JAX CLE HOU BUF LV MIA GB MIN PHI WSH LAC ARI DAL NYG DEN KC'.split(' '))
+  function teamMark(code) {
+    if (!clubs.has(code)) return ''
+    return `<img class="club-mark" alt="" width="32" height="32" decoding="async" referrerpolicy="no-referrer" src="https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/${code.toLowerCase()}.png" onerror="this.style.visibility='hidden'">`
+  }
   const sessions = new WeakMap()
   const stats = {att:'Pass attempts', cmp:'Completions', pass:'Pass yards', passTD:'Passing TDs', car:'Carries', rush:'Rush yards', tgt:'Targets', rec:'Receptions', yds:'Receiving yards'}
   const labels = {Win:'✓ Hit', Loss:'× Miss', Push:'＝ Push', Void:'— Void', Ungraded:'Pending'}
@@ -167,11 +172,11 @@
        ([...groups].map(([label,list])=>`<h2 class="day">${label}<span> · ${list.length} ${list.length===1?'game':'games'}</span></h2><div class="cards">${list.map(g=>{
         const a=d.analysis?.[g.id]||{}
         return `<article id="match-${g.id}" tabindex="-1"><div class="row">${status(g)}<small>${g.timeTBD?'':clock(g.kick)+' ET'}${['Live','Verifying','Stale'].includes(gameStatus(g))?' · Checked '+stamp(checked(g,d)):''}</small></div>
-          ${[g.away,g.home].map((t,i)=>`<div class="team"><b>${esc(t)}</b><span>${esc(name(t))}</span><strong>${score(g,i)}</strong></div>`).join('')}
+          ${[g.away,g.home].map((t,i)=>`<div class="team">${teamMark(t)}<b>${esc(t)}</b><span>${esc(name(t))}</span><strong>${score(g,i)}</strong></div>`).join('')}
           ${lead(g,a)}<div class="row actions">${researchBtn(g)}<small>${a.candidates?.length||0} projections</small></div>
           ${panel('form'+g.id,'Team form · per game',[g.away,g.home].map(t=>{
             const v=a.teams?.[t]||{}
-            return `<h3>${esc(t)} · ${num(v.n)} games</h3><div class="metrics four">${['pts','yards','allowedPts','allowedYards'].map((k,i)=>metric(['Points','Yards','Pts allowed','Yds allowed'][i],num(v[k]))).join('')}</div>`
+            return `<h3>${teamMark(t)}${esc(t)} · ${num(v.n)} games</h3><div class="metrics four">${['pts','yards','allowedPts','allowedYards'].map((k,i)=>metric(['Points','Yards','Pts allowed','Yds allowed'][i],num(v[k]))).join('')}</div>`
           }).join(''))}</article>`
        }).join('')}</div>`).join('')||'<p>No matchups fit these filters.</p>'+button('clear','Clear filters'))
     }
@@ -206,7 +211,7 @@
       const designation=d.injury?.listed?.[c.id]
       return controls+`<div class="cards research"><div><article>
         <div class="row">${status(game)}${chip(r===c?'Saved projection':past?'Retrospective estimate':'Research only')}</div>
-        <h2>${esc(c.name)}</h2><small>${esc(c.team)} · ${esc(c.pos)} vs ${esc(opp)} · ${esc(stat(c))}</small>
+        <h2>${teamMark(c.team)}${esc(c.name)}</h2><small>${esc(c.team)} · ${esc(c.pos)} vs ${esc(opp)} · ${esc(stat(c))}</small>
         <div class="metrics">${metric('Projection',num(c.x))+metric('Last 3',num(c.base))+metric('Season',num(c.season))}</div>
         <small>Same team and role · ${num(c.n)} recorded appearances</small><small>Model cutoff · ${stamp(r===c?r.cut:d.asOf)} ET</small>
         ${bars(c)}<small>Oldest to latest · recent 3 in orange · negatives in pink</small>
@@ -216,7 +221,7 @@
         </article></div><div><article><h3>Line explorer</h3>
         <label>${esc(stat(c))} · your line<input data-focus="line" inputmode="decimal" autocomplete="off" value="${esc(line)}"></label>
         <div aria-live="polite" data-counts>${explore(c,line)}</div></article>
-        <article><h3>${esc(opp)} defense</h3><p>${esc(stat(c))} per game · all ${esc(roleName)} combined, up to six games</p>
+        <article><h3>${teamMark(opp)}${esc(opp)} defense</h3><p>${esc(stat(c))} per game · all ${esc(roleName)} combined, up to six games</p>
         <div class="metrics two">${metric('Allowed',num(c.allowed))+metric('League average',num(c.league))}</div>
         <p>Individual opposing ${esc(roleName)} · ${esc(stat(c))} vs their own pregame averages · ${num(c.sample)} comparisons</p>
         <div class="metrics">${metric('Actual',num(c.actual))+metric('Prior avg',num(c.normal))+metric('Difference',delta===null?'—':(delta>0?'+':'')+num(delta))}</div>
@@ -244,7 +249,7 @@
        ${week?select('week','Week',weeks.map(w=>[w,roundName(phase,w)]),week):''}
        <small>${slate.length} games · ${live} live · ${gamesWithScores.length} final · ${saved.length} saved</small></div>
       </div>
-      ${highlights.length?`<div class="ticker" role="group" aria-label="Game shortcuts">${highlights.map(g=>`<button data-strip="${g.id}" data-focus="strip${g.id}"><small>${verified(g)?'Final':gameStatus(g)==='Live'?'● Live':stamp(g.kick)}</small><span>${esc(g.away)} ${score(g,0)} <em>@</em> ${esc(g.home)} ${score(g,1)}</span></button>`).join('')}</div>`:''}
+      ${highlights.length?`<div class="ticker" role="group" aria-label="Game shortcuts">${highlights.map(g=>`<button data-strip="${g.id}" data-focus="strip${g.id}"><small>${verified(g)?'Final':gameStatus(g)==='Live'?'● Live':stamp(g.kick)}</small><span>${teamMark(g.away)}${esc(g.away)} ${score(g,0)} <em>@</em> ${teamMark(g.home)}${esc(g.home)} ${score(g,1)}</span></button>`).join('')}</div>`:''}
       <div class="views" role="group" aria-label="Football views">${views.map(v=>`<button data-view="${v}" data-focus="${v}" aria-pressed="${s.view===v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>
       <div class="trust">${panel('trust','Data checks · '+stamp(d.checked)+' ET'+(age(d.checked,now,.5)?'':' · delayed'),
         `<div class="metrics four">${metric('Model build',stamp(d.asOf)+(age(d.asOf,now,24)?'':' · stale'))+metric('Verified through kickoff',stamp(d.boxAsOf))+metric('Status check',stamp(d.checked))+metric('Injury report',stamp(d.injury?.at)+(age(d.injury?.at,now,6)?'':' · stale'))}</div>

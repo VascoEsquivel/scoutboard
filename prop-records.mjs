@@ -2,7 +2,8 @@ import {readFileSync} from 'node:fs';
 // The release seed is read-only. Cached first picks take precedence for duplicate games.
 export function withSeed(cached={}){
   const seed=JSON.parse(readFileSync(new URL('./prop-seed-2027.json',import.meta.url),'utf8'));
-  return {...seed,...cached};
+  const jan=JSON.parse(readFileSync(new URL('./prop-jan01.json',import.meta.url),'utf8'));
+  return {...seed,...jan,...cached};
 }
 import {easternTime} from './refresh-schedule.mjs';
 export const keyOf=(date,a,b)=>[date,a,b].join('/');

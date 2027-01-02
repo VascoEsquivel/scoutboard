@@ -14,18 +14,18 @@ function lineResults(values,entry){
  }).join('')+'<p>Recent appearance rates, including ties in the denominator. Wilson intervals assume independent games. These are small samples, not calibrated future probabilities.</p>';
 }
 function propReport(){
- const rows=D.propHistory||[],played=rows.filter(p=>Number.isFinite(p.value)),r=D.propReplay;
+ const rows=liveGrades.view(D.propHistory||[]),played=rows.filter(p=>Number.isFinite(p.value)),r=D.propReplay;
  const mean=f=>played.reduce((s,p)=>s+f(p),0)/played.length;
  const counts=['Win','Loss','Push','Void','Ungraded'].map(k=>`<span><b>${rows.filter(p=>p.result===k).length}</b>${k}</span>`).join('');
  const stats=[...new Set(played.map(p=>p.stat))].map(k=>{
    const a=played.filter(p=>p.stat===k),err=key=>(a.reduce((s,p)=>s+Math.abs(p.value-p[key]),0)/a.length).toFixed(2);
    return `<p>${pwSafe(k)} · n=${a.length} · average miss ${err('x')} vs ${err('base')} recent baseline</p>`;
  }).join('');
- return `<details class="pw-report"><summary>Prop report card · ${rows.length} saved</summary>
- <p>First same-day watch saved before scheduled tip (ET). Results through ${D.boxDate}. Over the model threshold wins, equal pushes. Confirmed DNPs void. Missing finals or player rows stay ungraded. History depends on the build cache.</p>
- <div class="pw-count">${counts}</div>
+ return `<details class="pw-report"><summary>Prop report card · ${rows.length} saved · ${rows.filter(r=>r.live).length} live finals</summary>
+ <p>First same-day watch saved before scheduled tip (ET). Daily results through ${D.boxDate}. Individual games are checked separately during game windows. This tab looks for published finals every two minutes. GitHub scheduling and ESPN corrections may delay results. Missing or conflicting boxes stay pending until verified. Over the model threshold wins, equal pushes. Confirmed DNPs void. Missing finals or player rows stay ungraded. History depends on the build cache.</p>
+ <div aria-live="polite">${rows.filter(p=>p.live).map(p=>`<p><b>${pwSafe(p.a)} @ ${pwSafe(p.b)} · ${p.result}</b> · ${pwSafe(p.name)} · ${p.value??'DNP'} ${pwSafe(p.stat)} (over ${p.line})</p>`).join('')}</div><div class="pw-count">${counts}</div>
  ${played.length?`<p>Over rate · ${pwPct(mean(p=>Number(p.result==='Win')))} observed vs ${pwPct(mean(p=>p.expected))} from pre-tip recent rates, including pushes (n=${played.length}). Averages alone cannot establish calibration.</p>${stats}`:'<p>No graded appearances yet. Calibration unknown.</p>'}
- ${rows.length?`<details><summary>Saved picks &amp; results</summary>${rows.slice().reverse().map(p=>`<p>v${pwSafe(p.version||"4.5")} · ${pwSafe(p.at)} · ${pwSafe(p.a)} @ ${pwSafe(p.b)} · ${pwSafe(p.name)} over ${p.line} ${pwSafe(p.stat)} · ${p.value??'—'} · ${p.result}</p>`).join('')}</details>`:''}
+ ${rows.length?`<details><summary>Saved picks &amp; results</summary>${rows.slice().reverse().map(p=>`<p>v${pwSafe(p.version||"4.5")} · ${pwSafe(p.at)} · ${pwSafe(p.a)} @ ${pwSafe(p.b)} · ${pwSafe(p.name)} over ${p.line} ${pwSafe(p.stat)} · ${p.value??'—'} · ${p.result}${p.live?' · Verified final':''}</p>`).join('')}</details>`:''}
  ${r?`<h3>Historical replay</h3><p>Dec 8, 2026 through ${r.through} · ${r.games} games · ${r.missed} unscored picks. Rebuilt before each day using the log’s position labels, without historical injury reports. Separate from saved picks.</p>
  <table><caption>Average miss · lower is better</caption><thead><tr><th>Stat</th><th>Played</th><th>Forecast</th><th>Last 10</th></tr></thead><tbody>${r.rows.map(([k,n,b,x])=>`<tr><th>${k}</th><td>${n}</td><td>${x}</td><td>${b}</td></tr>`).join('')}</tbody></table>`:''}</details>`;
 }

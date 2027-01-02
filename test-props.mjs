@@ -59,11 +59,12 @@ test('the same guard matchup supports assists independently of points, with stat
  assert.equal(choose(true,new Set([2])),undefined);
 });
 
-test('the original six pre-tip records survive cache loss, re-capture and verified grading',()=>{
+test('the original pre-tip records from both editions survive cache loss, re-capture and verified grading',()=>{
  const original=withSeed(),before=JSON.stringify(original);
- assert.equal(Object.keys(original).length,6);
+ assert.equal(Object.keys(original).length,12);
  for(const [key,p] of Object.entries(original)){
    assert.equal(key,[p.date,p.a,p.b].join('/'));
+   if(p.date==='2027-01-01'){assert.equal(p.at,'2027-01-01T20:11:50.990Z');assert.equal(p.cut,'2026-12-31');continue}
    assert.equal(p.at,'2026-12-31T15:46:07.427Z');
    assert.equal(p.cut,'2026-12-30');
  }
@@ -77,7 +78,7 @@ test('the original six pre-tip records survive cache loss, re-capture and verifi
  const final={games:[{date:first.date,away:first.a,home:first.b,id:123}]};
  const results=grade(again,final,{games:{123:{a:[[first.id,32,12,2,3,1,3,2]],h:[],dnp:[]}}});
  assert.equal(results.find(p=>p.id===first.id).result,'Win');
- assert.equal(results.filter(p=>p.result==='Ungraded').length,5);
+ assert.equal(results.filter(p=>p.result==='Ungraded').length,11);
  assert.equal(JSON.stringify(again),before);
  assert.equal(JSON.stringify(withSeed()),before);
 });

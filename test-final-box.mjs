@@ -423,3 +423,92 @@ test('an ESPN error reply keeps its status, and only a 4xx other than 408 or 429
     [{status:'404'},false],[new TypeError('fetch failed'),false],[new Error('ESPN box response 404'),false],[null,false]
   ])assert.equal(dataFailure(error),data,JSON.stringify(error));
 });
+
+import * as live from './grade-bundle.mjs';
+function slateFixture(){
+ const {body,game}=boxGame();
+ const c=body.header.competitions[0];
+ c.id=game.id;
+ for(const entry of [c.competitors[0],body.boxscore.players[0],body.boxscore.teams[0]])entry.team.abbreviation='SA';
+ const event={id:game.id,date:c.date,season:{type:2,year:2027,slug:'regular-season'},status:c.status,
+   competitions:[{...structuredClone(c),timeValid:true,startDate:c.date}]};
+ for(const [i,t] of event.competitions[0].competitors.entries()){
+   const {pm,pa,pts,ast,reb}=i?game.h:game.a;
+   const makes=body.boxscore.teams[i].statistics.find(r=>r.name.startsWith('fieldGoalsMade')).displayValue.split('-').map(Number);
+   t.statistics=Object.entries({threePointFieldGoalsMade:pm,threePointFieldGoalsAttempted:pa,points:pts,assists:ast,rebounds:reb,
+     fieldGoalsMade:makes[0],fieldGoalsAttempted:makes[1],freeThrowsMade:pts-2*makes[0]-pm}).map(([name,v])=>({name,displayValue:String(v)}));
+ }
+ const other=structuredClone(event),comp=other.competitions[0];
+ other.id=comp.id='888';
+ comp.competitors[0].team.abbreviation='BOS';
+ comp.competitors[1].team.abbreviation='UTA';
+ other.status=comp.status={type:{name:'STATUS_IN_PROGRESS',completed:false}};
+ const p={date:game.date,at:'2026-12-20T20:00Z',cut:'2026-12-19',tip:'19:30',a:'SAS',b:'WAS',team:'SAS',
+   stat:'REB',line:4,id:3001,name:'Ana Šarić',result:'Ungraded'};
+ const rows=[p,{...p,a:'BOS',b:'UTA',team:'BOS'}],calls=[];
+ const tracker=live.tracker(async url=>{
+   calls.push(url);
+   if(url.includes('scoreboard'))return {events:[event,other]};
+   assert.ok(url.endsWith(game.id));
+   return body;
+ });
+ return {tracker,rows,calls,body,event,p};
+}
+const after=Date.parse('2026-12-21T03:00Z');
+test('Spurs final grades independently, other game stays pending and pre-tip records stay frozen',async()=>{
+ const {tracker,rows,calls}=slateFixture(),original=structuredClone(rows);
+ await tracker.tick(rows,after-3*3600000);
+ assert.equal(calls.length,0);
+ await Promise.all([tracker.tick(rows,after),tracker.tick(rows,after)]);
+ assert.equal(calls.length,2);
+ assert.equal(tracker.view(rows)[0].result,'Push');
+ assert.equal(tracker.view(rows)[1].result,'Ungraded');
+ await tracker.tick(rows,after+299999);
+ assert.equal(calls.length,2);
+ await tracker.tick(rows,after+300000);
+ assert.equal(calls.length,3);
+ assert.deepEqual(rows,original);
+});
+test('correction replaces one result, invalid updates never replace verified numbers and archives survive',async()=>{
+ const {tracker,rows,body,calls}=slateFixture();
+ await tracker.tick(rows,after);
+ away(body)[0].stats[5]='5';
+ await tracker.tick(rows,after+1800000);
+ assert.equal(tracker.view(rows)[0].value,4);
+ away(body)[1].stats[5]='2';
+ await tracker.tick(rows,after+3600000);
+ assert.equal(tracker.view(rows)[0].result,'Win');
+ const n=calls.length;
+ await tracker.tick(rows,after+5*86400000);
+ assert.equal(calls.length,n);
+ assert.equal(tracker.view(rows).length,2);
+ assert.equal(tracker.view(rows)[0].value,5);
+});
+test('explicit DNP voids, incomplete and inconsistent live boxes never grade',async()=>{
+ for(const change of [
+   f=>f.p.id=12345,f=>f.p.name='Someone else',f=>f.p.at='2026-12-21T01:00Z',
+   f=>f.body.header.id='1',f=>f.body.header.competitions[0].id='2',
+   f=>f.event.status.type.completed=false,f=>f.event.date='2026-12-22T00:30Z',
+   f=>f.p.b='DET',f=>f.body.header.competitions[0].status.type.completed=false,
+   f=>away(f.body)[1].stats[5]='0',f=>f.body.boxscore.players.pop()
+ ]){
+   const f=slateFixture();change(f);
+   await f.tracker.tick(f.rows,after);
+   assert.equal(f.tracker.view(f.rows)[0].result,'Ungraded',String(change));
+ }
+ const f=slateFixture();
+ Object.assign(f.p,{id:3010,name:'Reserve Forward'});
+ await f.tracker.tick(f.rows,after);
+ assert.equal(f.tracker.view(f.rows)[0].result,'Void');
+});
+
+test('restored verified results remain tied to the same immutable pick, including voids',async()=>{
+ const {tracker,rows}=slateFixture();
+ await tracker.tick(rows,after);
+ const saved=tracker.snapshot(),next=live.tracker(async()=>{throw Error('offline')},saved);
+ next.restore(rows);
+ await next.tick(rows,after+3600000);
+ assert.equal(next.view(rows)[0].result,'Push');
+ assert.equal(next.view([{...rows[0],line:5}])[0].result,'Ungraded');
+ assert.deepEqual(next.snapshot(),saved);
+});

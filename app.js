@@ -649,4 +649,5 @@ function start(){
  render(true)
 }
 start();
+if(typeof liveGrades!=='undefined')liveGrades.start(D.propHistory);
 

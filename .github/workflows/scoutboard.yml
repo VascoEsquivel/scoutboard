@@ -63,6 +63,11 @@ jobs:
           node --test test*.mjs
           mkdir public
           cp index.html version.json public/
+          node refresh-finals.mjs
+      - uses: actions/cache/save@v6
+        with:
+          path: public
+          key: edition-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: public

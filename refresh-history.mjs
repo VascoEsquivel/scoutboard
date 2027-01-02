@@ -78,7 +78,7 @@ export function validateHistory(payload, teamCodes) {
   return { through, source, games };
 }
 
-function finalStats(game, side) {
+export function finalStats(game, side) {
   const competitor = game.competitors.find(c => c.homeAway === side);
   const stats = competitor.statistics;
   check(Array.isArray(stats), `Missing statistics for game ${game.id}`);

@@ -162,7 +162,7 @@ const assets=files=>files.map(file=>read(file,'utf8')).join('\n');
 const final=tpl.replace('/*STYLE*/',()=>assets(['style.css','position.css','fantasy.css','dashboard.css','scoring.css','decision.css','polish.css','court.css','lock-coach.css','form.css','edition.css','sleeper.css','projections.css','props.css']))
 .replace('/*PAYLOAD*/',()=>embed(data)).replace('/*LOGOS*/',()=>embed(logos))
 .replace('/*ENGINE*/',()=>read('engine.js','utf8'))
-.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['model-runtime.js','roster-import.js','projections.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js','prop-view.js']))
+.replace('/*MODULES*/',()=>`const VERSION='${version}';\n`+assets(['model-runtime.js','roster-import.js','projections.js','fantasy-engine.js','scoring.js','decision.js','sleeper.js','sleeper-panel.js','fantasy.js','dashboard.js','court.js','lock-coach.js','attempt-model.js','form.js','prop-view.js','live-grades.js']))
 .replace('/*APP*/',()=>read('app.js','utf8'));
 return final;
 }

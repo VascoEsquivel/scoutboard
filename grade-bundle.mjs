@@ -5,7 +5,7 @@ import {grade} from './prop-records.mjs';
 const cols={PTS:2,REB:3,AST:4,'3PM':5,STL:7,BLK:8};
 function check(ok,message){if(!ok)throw Error(message)}
 const five=300000,dayMs=86400000;
-function findFinal(events,p){
+function findFinal(events,p,record){
  const stamp=easternTime(new Date(p.at));
  if(stamp.date!==p.date||stamp.time>=p.tip||p.cut>=p.date||![p.a,p.b].includes(p.team)||
     !Object.hasOwn(cols,p.stat)||!Number.isSafeInteger(p.id)||!Number.isFinite(p.line))return;
@@ -19,8 +19,14 @@ function findFinal(events,p){
  if(matches.length!==1)return;
  const [{event:e,tip}]=matches,c=e.competitions[0];
  if(tip!==p.tip||events.filter(v=>v?.id===e.id).length!==1||e.id==='401909456'||
-    e.season?.year!==2027||e.season.type!==2||e.season.slug!=='regular-season'||
-    ![e,c].every(v=>v.status.type.name==='STATUS_FINAL'&&v.status.type.completed===true))return;
+    e.season?.year!==2027||e.season.type!==2||e.season.slug!=='regular-season')return;
+ const status=e.status.type.name;
+ if(status!=='STATUS_FINAL'){
+   if([e,c].every(v=>v.status.type.completed===false)&&['STATUS_IN_PROGRESS','STATUS_HALFTIME','STATUS_END_PERIOD'].includes(status))record(e.id,'live');
+   return;
+ }
+ if(![e,c].every(v=>v.status.type.completed===true))return;
+ record(e.id,'checking');
  const a=finalStats(c,'away'),h=finalStats(c,'home');
  if(!a.pts||!h.pts||a.pts===h.pts||!a.reb||!h.reb)return;
  return {id:e.id,date:p.date,away:p.a,home:p.b,a,h};
@@ -40,13 +46,18 @@ async function request(url){
 }
 export function tracker(get=request,previous={}){
  const verified=new Map(),next=new Map(),ids=new Map();
+ const states={};
  let busy=false;
  const key=p=>[p.date,p.a,p.b,p.at,p.id,p.stat,p.line].join('/');
  const view=rows=>rows.map(p=>verified.get(key(p))||p);
  const snapshot=()=>Object.fromEntries([...verified].map(([k,p])=>[k,{id:ids.get(k),value:p.value??null,checked:p.checked}]));
  function restore(rows){
    for(const p of rows){
-     const k=key(p),v=previous[k];
+     const k=key(p),v=previous[k],phase=previous._games?.[k];
+     if(phase&&/^\d+$/.test(phase.id)){
+       ids.set(k,phase.id);
+       if(v&&(v.id!==phase.id||v.checked<phase.checked))continue;
+     }
      if(p.result!=='Ungraded'||!v||!/^\d+$/.test(v.id)||!Number.isSafeInteger(v.checked)||
        !(v.value===null||Number.isSafeInteger(v.value)&&v.value>=0))continue;
      const result=v.value===null?'Void':v.value>p.line?'Win':v.value===p.line?'Push':'Loss';
@@ -75,7 +86,9 @@ export function tracker(get=request,previous={}){
        await Promise.all(picks.map(async p=>{
          const k=key(p);
          try{
-           const g=findFinal(events,p);
+           const g=findFinal(events,p,(id,state)=>{
+             if(!ids.has(k)||ids.get(k)===id)states[k]={id,state,checked:now};
+           });
            if(!g||ids.has(k)&&ids.get(k)!==g.id)return;
            const row=verify(p,g,await get(summarySource+'?event='+g.id));
            ids.set(k,g.id);
@@ -86,5 +99,5 @@ export function tracker(get=request,previous={}){
      }
    }finally{busy=false}
  }
- return {tick,view,restore,snapshot};
+ return {tick,view,restore,snapshot,states};
 }

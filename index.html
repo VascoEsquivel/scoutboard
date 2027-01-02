@@ -2421,6 +2421,52 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
 .pw-steps span{flex:1;text-align:center;font-size:13px}
 .pw-context{margin:10px 0;line-height:1.55}
 .pw-context button{padding:10px;border-radius:8px;background:#0e6259;color:white;cursor:pointer}
+.pw-heading,.pw-state,.pw-result,.pw-kicker{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pw-heading{font-size:1.14rem;font-weight:750}
+.pw-feature{border-color:#5ac7ae;background:linear-gradient(128deg,#14605255,transparent),var(--floor)}
+.pw-kicker{font-size:.84rem;font-weight:800;color:var(--mint);margin-bottom:6px}
+#propWatch .pw-kicker small{margin:0;font-weight:500;font-size:.73rem}
+.pw-state{margin:10px 0 6px;font-size:.8rem;font-weight:650}
+.pw-phase{color:var(--mid)}.pw-phase.on{color:#ffb890}
+.pw-chip{padding:5px 10px;border-radius:20px;font-size:.83rem;background:#27394c;color:#e0ebff}
+.pw-chip.hit{background:#154a3c;color:#94ffda}.pw-chip.miss{background:#602835;color:#ffd2dc}
+.pw-chip.push{background:#503c12;color:#ffdf91}.pw-chip.void{background:#363948;color:#e7e8f4}
+.pw-result{padding:9px 0;border-top:1px solid var(--edge);font-size:.85rem;font-variant-numeric:tabular-nums}
+.pw-result strong{font-size:1.15rem;letter-spacing:-.025em}
+.pw-game .pw-link,.pw-info summary{padding:8px 0}
+.pw-info{margin-top:10px;font-size:.85rem}
+.pw-history{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px;margin:12px 0;max-height:65vh;overflow:auto}
+.pw-history article{padding:12px;background:var(--raised);border-radius:10px}
+.pw-history article>strong,.pw-history article>small{display:block}
+#propWatch .pw-history small{margin:2px 0;font-size:.75rem}
+.pw-game{overflow-wrap:anywhere}
+.pw-pass{padding:10px}
+@media(max-width:560px){#propWatch{padding:10px}.pw-game{padding:12px}.pw-grid{gap:8px}.pw-heading{font-size:1rem}.pw-heading small{width:100%}}
+#pickNav:not([hidden]){display:flex;gap:14px;align-items:center;margin:8px 0 14px;font-size:.83rem;color:var(--mid);line-height:1.45}
+#jumpPicks,[data-pw-back]{min-height:44px;border-radius:12px;padding:0 16px;white-space:nowrap;font-weight:750;cursor:pointer}
+#jumpPicks{background:var(--mint);color:#092d27;font-size:1rem}
+[data-pw-back]{background:var(--raised);font-size:.85rem;color:var(--mint);order:2}
+#propWatch,#heading{scroll-margin-top:120px}
+#propWatch:focus-visible,#jumpPicks:focus-visible,[data-pw-back]:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+@media(max-width:620px){
+ .bar .top nav{display:flex;justify-content:flex-start;gap:0;overflow-x:auto;scrollbar-width:thin}
+ .bar .top nav button{flex:1 0 auto;min-width:57px;min-height:44px;padding:0 6px;font-size:.79rem}
+ .bar .top .actions :is(.soft,.plain){min-width:40px;min-height:44px}
+ .calendar{min-height:44px}
+ .pw-heading small{order:3}
+ #pickNav:not([hidden]){gap:9px;font-size:.77rem}
+ .pw-heading{letter-spacing:-.015em}
+ #propWatch .pw-heading small{margin:0}
+}
+@media(max-width:470px){
+ .bar .top{grid-template-rows:52px auto}
+ .bar .top nav{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));overflow:visible}
+ .bar .top nav button{grid-column:span 3;min-width:0;min-height:44px;padding:0;font-size:.82rem;line-height:1.2}
+ .bar .top nav button:nth-child(n+5){grid-column:span 4}
+ .bar .top nav button svg{display:none}
+ .bar .top nav button[aria-pressed=true]{border-radius:8px;background:#ff793c17}
+ #propWatch,#heading{scroll-margin-top:12px}
+}
 </style>
 </head>
 <body>
@@ -2431,7 +2477,7 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
    <svg width="40" height="40" viewBox="0 0 44 44" aria-hidden="true"><defs><clipPath id="disk"><circle cx="22" cy="22" r="20.4"/></clipPath></defs><g clip-path="url(#disk)" transform="rotate(-33 22 22)"><circle cx="22" cy="22" r="20.4" fill="#ff7139"/><g stroke="#0d0f13" stroke-width="2.8" fill="none"><path d="M22 0v44M0 22h44M7 4c14 9 14 27 0 36M37 4C23 13 23 31 37 40"/></g></g></svg>
    <span>Scoutboard</span>
   </a>
-  <button id="release" type="button" title="Release notes and update check" aria-label="Scoutboard version 4.6.1. Check for updates">v4.6.1</button>
+  <button id="release" type="button" title="Release notes and update check" aria-label="Scoutboard version 4.6.2. Check for updates">v4.6.2</button>
   </div>
   <nav aria-label="Main navigation">
    <button data-scope="slate" aria-label="Matchups"><i data-icon="grid"></i><span class="nav-full">Matchups</span><span class="nav-short">Games</span></button>
@@ -2457,7 +2503,8 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
    <button data-date-step="1" aria-label="Next day"><i data-icon="next"></i></button>
   </div>
  </section>
- <section class="filters" id="filters" aria-label="Matchup filters">
+ <div id="pickNav" hidden><button type="button" id="jumpPicks">Picks ↓</button><span>Date &amp; game apply to picks.<br>Position &amp; window filter defenses.</span></div>
+ <section class="filters"  id="filters" aria-label="Matchup filters">
   <div id="positions" role="group" class="choices" aria-label="Opponent position"></div>
   <div class="filterend">
    <div class="field" id="gamefield"><i data-icon="filter"></i><select aria-label="Choose a game" id="game"></select><i data-icon="chev"></i></div>
@@ -2470,7 +2517,7 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
  <section id="courtView" aria-label="Interactive position comparison" hidden></section>
  <section id="lockView" aria-label="Sleeper Lock-In decision" hidden></section>
  <section id="fantasy" aria-label="Fantasy roster and matchup planner" hidden></section>
- <section id="propWatch" aria-label="Player prop watch" hidden></section>
+ <section id="propWatch" tabindex="-1" aria-label="Player prop watch" hidden></section>
  <section id="insights" aria-label="Recommended matchups"></section>
  <section id="leaders" aria-label="Most allowed by position" hidden></section>
  <section id="board" aria-label="NBA defense rankings">
@@ -2500,10 +2547,10 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <div class="drawerbar"><span>Release notes</span><button class="x" data-close aria-label="Close release notes"><i data-icon="close"></i></button></div>
  <div class="release-body">
-  <h2 id="versionTitle">Scoutboard <em>v4.6.1</em></h2>
+  <h2 id="versionTitle">Scoutboard <em>v4.6.2</em></h2>
   <div id="releaseStatus" role="status" aria-live="polite"></div>
   <a id="latestRelease" href="https://vascoesquivel.github.io/scoutboard/" hidden>Open latest version</a>
-  <h3>What’s new</h3><p>The prop report card grades verified finals independently, even with other games in progress. Ratings still use complete days.</p><p>Player prop watch adds teammate and opponent availability splits, plus stat thresholds in Line Explorer. Historical splits are descriptive.</p>
+  <h3>What’s new</h3><p>Pick of the Day and game cards show separate game and pick statuses, plus verified totals against the original line. Ratings still use complete days.</p><p>Player prop watch adds teammate and opponent availability splits, plus stat thresholds in Line Explorer. Historical splits are descriptive.</p>
   <p>Team form opens with offensive, defensive and net ratings for both teams. Compare the full season with the last 10 or 5 games. League ranks lets you sort all 30 teams by any rating. Box scores keeps the original stat comparisons and matchup labels.</p>
   <h3>Data coverage</h3>
   <div id="editionInfo"></div>
@@ -2644,7 +2691,7 @@ function createScoutEngine(DATA, model = null) {
   return {value, rank, mean, recommend, group, split, model, worth};
 }
 
-const VERSION='4.6.1';
+const VERSION='4.6.2';
 // The page's half of the opponent-adjusted ratings. The build (ratings.mjs) stores one
 // set each for guards (G), forwards (F) and centers (C) in DATA.model. When that is missing
 // or damaged this returns null, and every view follows the rank and gap rules in engine.js.
@@ -5823,19 +5870,54 @@ function lineResults(values,entry){
     ${pwBar(p,'95% interval '+pwPct(mid-margin)+' – '+pwPct(mid+margin))}</div>`;
  }).join('')+'<p>Recent appearance rates, including ties in the denominator. Wilson intervals assume independent games. These are small samples, not calibrated future probabilities.</p>';
 }
+function propClock(){
+ return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date());
+}
+function propBadge(p,stamp=propClock()){
+ const unit=p.stat==='3PM'?'threes':pwSafe(p.stat);
+ const final={Win:['✓ Hit','hit'],Loss:['× Miss','miss'],Push:['= Push','push'],Void:['– Void','void']}[p.result];
+ const phase=p.at?liveGrades.phase(p):'';
+ const checked=!final&&phase?liveGrades.checked(p):'';
+ const scheduled=p.date+' '+p.tip>stamp;
+ const game=final?'Final · verified':phase==='live'?'● Live':phase==='checking'?'Final · verifying':phase==='stale'?'Status stale':scheduled?'Scheduled':'Status unavailable';
+ const [label,tone]=final||(!p.at?['Preview','wait']:phase==='checking'?['Verifying','push']:scheduled&&!phase?['Locked','wait']:['Pending','wait']);
+ return `<span class="pw-state"><span class="pw-phase ${!final&&phase==='live'?'on':''}">${game}</span><b class="pw-chip ${tone}">${label}</b></span>
+ ${checked?`<small>Scoreboard · ${checked}</small>`:''}<span class="pw-result"><strong>${final?(p.result==='Void'?'DNP':p.value+' '+unit):'Over '+p.line+' '+unit}</strong>
+ <span>${final?'Over '+p.line+' '+unit:'Projection '+p.x}</span></span>`;
+}
+function refreshPropBadges(){
+ const rows=liveGrades.view(D.propHistory||[]);
+ document.querySelectorAll('#propWatch [data-pick-at]').forEach(node=>{
+   const p=rows.find(r=>r.at===node.dataset.pickAt&&r.a===node.dataset.away&&r.date===node.dataset.day);
+   if(p){
+     const html=propBadge(p);
+     if(node.innerHTML!==html)node.innerHTML=html;
+   }
+ });
+}
+function propStatus(p){
+ return `<span class="pw-status" aria-live="polite" ${p.at?`data-pick-at="${p.at}" data-away="${p.a}" data-day="${p.date}"`:''}>${propBadge(p)}</span>`;
+}
+function lockedPick(rows,date,a,b){
+ const matches=rows.filter(p=>p.date===date&&p.a===a&&p.b===b&&p.cut<date&&p.at);
+ return matches.length===1?matches[0]:null;
+}
 function propReport(){
  const rows=liveGrades.view(D.propHistory||[]),played=rows.filter(p=>Number.isFinite(p.value)),r=D.propReplay;
  const mean=f=>played.reduce((s,p)=>s+f(p),0)/played.length;
- const counts=['Win','Loss','Push','Void','Ungraded'].map(k=>`<span><b>${rows.filter(p=>p.result===k).length}</b>${k}</span>`).join('');
+ const counts=['Win','Loss','Push','Void','Ungraded'].map(k=>`<span><b>${rows.filter(p=>p.result===k).length}</b>${({Win:'Hits',Loss:'Misses',Ungraded:'Pending'})[k]||k}</span>`).join('');
  const stats=[...new Set(played.map(p=>p.stat))].map(k=>{
    const a=played.filter(p=>p.stat===k),err=key=>(a.reduce((s,p)=>s+Math.abs(p.value-p[key]),0)/a.length).toFixed(2);
    return `<p>${pwSafe(k)} · n=${a.length} · average miss ${err('x')} vs ${err('base')} recent baseline</p>`;
  }).join('');
- return `<details class="pw-report"><summary>Prop report card · ${rows.length} saved · ${rows.filter(r=>r.live).length} live finals</summary>
- <p>First same-day watch saved before scheduled tip (ET). Daily results through ${D.boxDate}. Individual games are checked separately during game windows. This tab looks for published finals every two minutes. GitHub scheduling and ESPN corrections may delay results. Missing or conflicting boxes stay pending until verified. Over the model threshold wins, equal pushes. Confirmed DNPs void. Missing finals or player rows stay ungraded. History depends on the build cache.</p>
- <div aria-live="polite">${rows.filter(p=>p.live).map(p=>`<p><b>${pwSafe(p.a)} @ ${pwSafe(p.b)} · ${p.result}</b> · ${pwSafe(p.name)} · ${p.value??'DNP'} ${pwSafe(p.stat)} (over ${p.line})</p>`).join('')}</div><div class="pw-count">${counts}</div>
+ return `<details class="pw-report"><summary>Prop report card · ${rows.length} saved</summary>
+ <div class="pw-count">${counts}</div>
+ <div class="pw-history" tabindex="0" role="region" aria-label="Saved picks by date">${rows.slice().sort((a,b)=>b.date.localeCompare(a.date)||a.tip.localeCompare(b.tip)).map((p,i,list)=>`${list[i-1]?.date===p.date?'':'<b style="grid-column:1/-1">'+p.date+' · ET</b>'}<article><small>${p.a} @ ${p.b} · ${p.tip} ET</small><strong>${pwSafe(p.name)}</strong>${propStatus(p)}<small>v${pwSafe(p.version||'4.5')} · Saved ${pwSafe(p.at.slice(11,16))} UTC</small></article>`).join('')}</div>
+ <details><summary>Grading rules &amp; accuracy</summary>
+ <p>First pre-tip pick only. Above the line hits, equal pushes, DNP voids. Missing or conflicting boxes stay pending. Daily history through ${D.boxDate}.</p>
+ <p>Checks for published updates every two minutes. Game status may lag. Archive retention depends on the build cache.</p>
  ${played.length?`<p>Over rate · ${pwPct(mean(p=>Number(p.result==='Win')))} observed vs ${pwPct(mean(p=>p.expected))} from pre-tip recent rates, including pushes (n=${played.length}). Averages alone cannot establish calibration.</p>${stats}`:'<p>No graded appearances yet. Calibration unknown.</p>'}
- ${rows.length?`<details><summary>Saved picks &amp; results</summary>${rows.slice().reverse().map(p=>`<p>v${pwSafe(p.version||"4.5")} · ${pwSafe(p.at)} · ${pwSafe(p.a)} @ ${pwSafe(p.b)} · ${pwSafe(p.name)} over ${p.line} ${pwSafe(p.stat)} · ${p.value??'—'} · ${p.result}${p.live?' · Verified final':''}</p>`).join('')}</details>`:''}
+ </details>
  ${r?`<h3>Historical replay</h3><p>Dec 8, 2026 through ${r.through} · ${r.games} games · ${r.missed} unscored picks. Rebuilt before each day using the log’s position labels, without historical injury reports. Separate from saved picks.</p>
  <table><caption>Average miss · lower is better</caption><thead><tr><th>Stat</th><th>Played</th><th>Forecast</th><th>Last 10</th></tr></thead><tbody>${r.rows.map(([k,n,b,x])=>`<tr><th>${k}</th><td>${n}</td><td>${x}</td><td>${b}</td></tr>`).join('')}</tbody></table>`:''}</details>`;
 }
@@ -5844,37 +5926,46 @@ function renderProps(){
  const host=$('propWatch'),rows=D.props?.picks[state.date];
  host.hidden=!slate();
  if(host.hidden)return;
- const stamp=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date());
- const status=D.props?.status, safe=pwSafe;
+ const stamp=propClock(),status=D.props?.status,safe=pwSafe;
+ const saved=liveGrades.view(D.propHistory||[]);
  propFaces??=createRosterPortraits(host,D.playerForm?.portraits,logo,hue);
+ const feature=todays().map(([a,b])=>lockedPick(saved,state.date,a,b)).find(Boolean);
+ let count=0;
  const cards=gamesInView().map(game=>{
-   const [a,b,time]=game, p=rows?.[todays().indexOf(game)];
-   const title=a+' @ '+b;
-   if(!p)return '<div class="pw-pass"><b>'+title+'</b><p>'+(!rows?'Outside the forecast window or model unavailable.':'Pass · insufficient support after role, status and matchup checks.')+'</p></div>';
-   const [name,t,g,k,x,base,min,sd,allowed,league,actual,normal,n,m,gp,id,values]=p;
-   const def=t===a?b:a, role={G:'guards',F:'forwards',C:'centers'}[g];
+   const [a,b,time]=game,p=rows?.[todays().indexOf(game)],title=a+' @ '+b;
+   const locked=lockedPick(saved,state.date,a,b);
    const archived=state.date+' '+time<=stamp;
-   return `<details class="pw-game" ${state.game==='*'?'':'open'}>
-    <summary><small>${title} · ${time} ET${archived?' · Archive':''}</small>
-    <span class="pw-player">${propFaces.portrait({team:t,name})}<strong>${safe(name)} · ${t}</strong><b>Over ${Math.floor(x)} ${k}</b></span>
-    <span class="pw-metric">Projection ${x} · Last ${m} avg ${base} · ${min} min</span>
-    <span class="pw-link">Why this pick &amp; Line Explorer</span></summary>
-    <div><p>Started the last three. Recent standard deviation ${sd} ${k}. The projection uses season production, recent minutes and a capped matchup adjustment.</p>
-    <p>${def} allowed ${allowed} ${k} per game to all ${role} combined over ${gp} games, ${(100*(allowed/league-1)).toFixed(1)}% above the league average of ${league}.</p>
-    <p>Across ${def}’s last 8 verified games, opposing starting ${role} averaged <strong>${actual} vs ${normal}</strong> before facing them (${n} qualifying appearances of 20+ minutes, compared with each player’s previous 6–10 games).</p>
+   if(!locked&&(!p||archived))return `<div class="pw-pass"><b>${title} · ${time} ET</b><p>${archived?'No saved pre-tip pick':!rows?'Forecast unavailable':'Pass · insufficient support'}</p></div>`;
+   count++;
+   const pick=locked||{date:state.date,a,b,tip:time,name:p[0],team:p[1],stat:p[3],line:Math.floor(p[4]),x:p[4]};
+   const featured=locked&&feature===locked;
+   const head=`<article class="pw-game ${featured?'pw-feature':''}">
+    ${featured?'<div class="pw-kicker">Pick of the Day <small>First locked matchup</small></div>':''}
+    <small>${title} · ${pick.tip} ET</small>
+    <span class="pw-player">${propFaces.portrait({team:pick.team,name:pick.name})}<strong>${safe(pick.name)} · ${pick.team}</strong></span>
+    ${propStatus(pick)}`;
+   const note=`<small>${locked?'Locked '+safe(locked.at.slice(11,16))+' UTC · Projection '+locked.x+' · Prior avg '+locked.base:'Preview only'}</small>`;
+   if(!p||archived||locked&&(locked.id!==p[15]||locked.team!==p[1]||locked.stat!==p[3]||locked.name!==p[0]||locked.line!==Math.floor(p[4])))return head+note+'</article>';
+   const [name,t,g,k,x,base,min,sd,allowed,league,actual,normal,n,m,gp,id,values]=p;
+   const def=t===a?b:a,role={G:'guards',F:'forwards',C:'centers'}[g];
+   return head+`<details ${state.game==='*'?'':'open'}><summary class="pw-link">Matchup &amp; Line Explorer</summary>
+    <div>${note}
+    <div class="pw-steps"><span>Last ${m}<br><b>${base}</b></span><span>Minutes<br><b>${min}</b></span><span>Std. dev.<br><b>${sd}</b></span></div>
+    <p><b>${def} vs ${role} combined</b> · ${allowed} ${k} allowed per game vs ${league} league average (${Math.abs(100*(allowed/league-1)).toFixed(1)}% ${allowed<league?'below':'above'}, ${gp} games).</p>
+    <p><b>Per starter</b> · ${actual} vs ${normal} usual ${k}. Last 8 games, ${n} starts of 20+ minutes vs each player’s prior 6–10 games.</p>
     <div class="pw-chart" aria-label="Last ${m} games, oldest first">${values.map(v=>`<span><i style="height:${36*v/Math.max(...values,1)}px"></i>${v}</span>`).join('')}</div>
     ${injuryPanel(p,archived)}
     ${thresholds(k,x,values)}
     ${privateOptions(state.date,a,b,p,archived)}
     <label>Line Explorer · ${k}<input type="number" min="0" max="200" step="0.5" inputmode="decimal" placeholder="Your line" data-pw="${todays().indexOf(game)}"></label>
     <div aria-live="polite">Enter a line to compare nearby totals.</div></div>
-   </details>`;
+   </details></article>`;
  }).join('');
- const count=gamesInView().filter(game=>rows?.[todays().indexOf(game)]).length;
- host.innerHTML=`<details class="pw-main" ${state.game==='*'?'':'open'}><summary><span>Player prop watch</span> <b>${count} of ${gamesInView().length} games</b></summary>
- <p>Experimental · Over thresholds use the projection rounded down. Model benchmarks only. No proven edge. Stats through ${D.boxDate}.</p>
- <p>${status?'Excluded listed players · ESPN '+safe(status)+' injury snapshot.':'Injury report unavailable.'} ${D.props?.fresh&&Date.now()-Date.parse(status)<21600000?'':'Stale or unknown availability. '}Confirm starters before tip.</p>
- <div class="pw-grid">${cards||'No games scheduled.'}</div></details>${propReport()}${privateRecord()}`;
+ host.innerHTML=`<div class="pw-main"><div class="pw-heading">Player prop watch <button type="button" data-pw-back>Filters ↑</button><small>${count} of ${gamesInView().length} games · ${state.date}</small></div>
+ <div class="pw-grid">${cards||'No games scheduled.'}</div>
+ <details class="pw-info"><summary>Model &amp; availability · stats through ${D.boxDate}</summary>
+ <p>Experimental model lines use the projection rounded down. No proven edge. Live labels reflect the last scoreboard check, up to 20 minutes ago.</p>
+ <p>${status?'Excluded listed players · ESPN '+safe(status)+' injury snapshot.':'Injury report unavailable.'} ${D.props?.fresh&&Date.now()-Date.parse(status)<21600000?'':'Stale or unknown availability. '}Confirm starters before tip.</p></details></div>${propReport()}${privateRecord()}`;
  host.oninput=({target})=>{
    if(target.dataset.pw===undefined)return;
    target.parentElement.nextElementSibling.innerHTML=lineResults(rows[target.dataset.pw][16],target.value);
@@ -5926,16 +6017,39 @@ if(globalThis.location?.protocol==='file:')setInterval(()=>{
 },1000);
 
 const liveGrades=(()=>{
-let finals={};
+let finals={},games={};
 const key=p=>[p.date,p.a,p.b,p.at,p.id,p.stat,p.line].join('/');
 function view(rows){
  return rows.map(p=>{
-   const v=finals[key(p)];
+   const v=finals[key(p)],info=games[key(p)];
+   if(info&&v&&info.checked>v.checked)return p;
    if(p.result!=='Ungraded'||!v||!/^\d+$/.test(v.id)||!Number.isSafeInteger(v.checked)||
      !(v.value===null||Number.isSafeInteger(v.value)&&v.value>=0))return p;
    const result=v.value===null?'Void':v.value>p.line?'Win':v.value===p.line?'Push':'Loss';
    return {...p,value:v.value??undefined,result,live:true};
  });
+}
+function phase(p,now=Date.now()){
+ const info=games[key(p)];
+ if(!info)return '';
+ if(info.checked>now+60000||now-info.checked>20*60000)return 'stale';
+ return info.state;
+}
+function accept(data,rows){
+ let changed=false;
+ for(const p of rows){
+   if(p.result!=='Ungraded')continue;
+   const k=key(p),v=data[k],game=data._games?.[k];
+   const valid=x=>x&&typeof x.id==='string'&&/^\d+$/.test(x.id)&&Number.isSafeInteger(x.checked)&&x.checked>Date.parse(p.at)&&x.checked<=Date.now()+60000;
+   if(valid(game)&&(!finals[k]||finals[k].id===game.id)&&['live','checking'].includes(game.state)&&(!games[k]||game.id===games[k].id&&game.checked>games[k].checked)){
+     games[k]=game;changed=true;
+   }
+   if(valid(v)&&(!games[k]||games[k].id===v.id&&games[k].checked<=v.checked)&&(!finals[k]||v.id===finals[k].id&&v.checked>finals[k].checked)&&
+      (v.value===null||Number.isSafeInteger(v.value)&&v.value>=0)){
+     finals[k]=v;changed=true;
+   }
+ }
+ return changed;
 }
 function start(rows){
  if(!rows?.length||!globalThis.window?.fetch||!globalThis.document?.addEventListener)return;
@@ -5961,23 +6075,19 @@ function start(rows){
      if(!r.ok)return;
      const data=await r.json();
      if(!data||typeof data!=='object'||Array.isArray(data))return;
-     let changed=false;
-     for(const p of rows){
-       if(p.result!=='Ungraded')continue;
-       const k=key(p),v=data[k];
-       if(v&&(!finals[k]||v.checked>finals[k].checked)){
-         finals[k]=v;changed=true;
-       }
-     }
-     if(changed)update();
-   }catch{}finally{busy=false}
+     if(accept(data,rows))update();
+   }catch{}finally{busy=false;refreshPropBadges()}
  }
  if(!rows.some(r=>r.result==='Ungraded'))return;
  document.addEventListener('visibilitychange',poll);
  setInterval(poll,120000);
  poll();
 }
-return {start,view};
+function checked(p){
+ const ms=games[key(p)]?.checked;
+ return ms?new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(ms))+' ET':'';
+}
+return {start,view,phase,accept,checked};
 })();
 
 
@@ -6234,6 +6344,8 @@ function renderControls(){
  if(onDay&&s.date!==nowET)subtitle.splice(1,0,s.date>nowET?'Schedule preview':'Past slate');
  $('facts').innerHTML=subtitle.join('<i></i>');
  $('heading').textContent=slate()?'Daily matchups':listing()?'Watchlist':'All defenses';
+ $('pickNav').hidden=!onDay;
+ if(onDay)$('facts').innerHTML=subtitle.slice(1).concat('Eastern time').join('<i></i>');
  $('calendar').hidden=!onDay;$('gamefield').hidden=!onDay;$('attackfield').hidden=onDay;
  $('season').textContent='NBA '+D.season;
  $('count').hidden=!saved.size;$('count').textContent=saved.size;
@@ -6345,9 +6457,9 @@ function render(resetScroll=false){
    $('calendar').hidden=false;
    $('callout').hidden=true;
    const tool=state.scope;
-   $('heading').textContent={court:'Matchup court',lock:'Lock or wait?',fantasy:'Fantasy planner',form:'Team form'}[tool];
+   $('heading').textContent={court:'Position matchups',lock:'Lock-in decision',fantasy:'Fantasy planner',form:'Team form'}[tool];
    const detail=tool==='lock'?'Manual scenarios':tool==='form'?(D.history?todays().length+' game'+(todays().length===1?'':'s'):'No game log'):D.dv?'Position stats through '+dateText(D.positionDate):'No position stats';
-   $('facts').innerHTML=['NBA '+D.season,detail,'Eastern time'].join('<i></i>');
+   $('facts').innerHTML=[{court:'Defense by role',form:'Offense &amp; defense trends',lock:'Keep this score or wait?'}[tool]||'NBA '+D.season,detail,'Eastern time'].join('<i></i>');
    const alerts=[];
    if(nowET>dates.at(-1))alerts.push('Calendar expired. All dates shown are historical.');
    if(['court','fantasy'].includes(tool)&&D.history&&!E.model)alerts.push(paused);
@@ -6615,6 +6727,16 @@ function interact(e){
  if('allOff'in a){state.att='';render()}
 }
 function start(){
+ $('jumpPicks').addEventListener('click',()=>{
+   $('propWatch').focus({preventScroll:true});
+   $('propWatch').scrollIntoView({block:'start'});
+ });
+ $('propWatch').addEventListener('click',e=>{
+   if(e.target.closest('[data-pw-back]')){
+     $('jumpPicks').focus({preventScroll:true});
+     $('heading').scrollIntoView({block:'start'});
+   }
+ });
  document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=ico(i.dataset.icon));
  $('date').innerHTML=dates.map(d=>`<option value="${d}">${dateText(d,true)}</option>`).join('');
  $('attack').innerHTML=`<option value="">Any offense</option>`+league.map(t=>`<option value="${t}">${t} · ${nick(t)}</option>`).join('');

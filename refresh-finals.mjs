@@ -46,11 +46,25 @@ for(const [k,v] of Object.entries(fresh)){
  output[k]=v;
  console.log(k,v.value??'DNP');
 }
+// Never put an unfinished game in the verified result map.
+const states={...previous._games};
+for(const [k,v] of Object.entries(board.states)){
+ if(output[k])continue;
+ const old=states[k];
+ if(old&&old.id!==v.id)continue;
+ if(!old||old.state!==v.state||v.checked-old.checked>=5*60000){
+   states[k]=v;
+   changed=true;
+ }
+}
+for(const k of Object.keys(states))if(output[k])delete states[k];
+if(Object.keys(states).length)output._games=states;
+else delete output._games;
 if(fast&&changed){
  // A stale cache can never roll the site back to a different edition.
  const r=await get('index.html');
  if(!r.ok||await r.text()!==html)throw Error('Published edition changed. Skipping replacement.');
 }
 writeFileSync('public/finals.json',JSON.stringify(output)+'\n');
-console.log(Object.keys(output).length,'verified final records. Changes:',changed);
+console.log(Object.keys(output).filter(k=>k!=='_games').length,'verified final records. Changes:',changed);
 if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,'changed='+changed+'\n');

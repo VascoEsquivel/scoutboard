@@ -252,6 +252,8 @@ function renderControls(){
  if(onDay&&s.date!==nowET)subtitle.splice(1,0,s.date>nowET?'Schedule preview':'Past slate');
  $('facts').innerHTML=subtitle.join('<i></i>');
  $('heading').textContent=slate()?'Daily matchups':listing()?'Watchlist':'All defenses';
+ $('pickNav').hidden=!onDay;
+ if(onDay)$('facts').innerHTML=subtitle.slice(1).concat('Eastern time').join('<i></i>');
  $('calendar').hidden=!onDay;$('gamefield').hidden=!onDay;$('attackfield').hidden=onDay;
  $('season').textContent='NBA '+D.season;
  $('count').hidden=!saved.size;$('count').textContent=saved.size;
@@ -363,9 +365,9 @@ function render(resetScroll=false){
    $('calendar').hidden=false;
    $('callout').hidden=true;
    const tool=state.scope;
-   $('heading').textContent={court:'Matchup court',lock:'Lock or wait?',fantasy:'Fantasy planner',form:'Team form'}[tool];
+   $('heading').textContent={court:'Position matchups',lock:'Lock-in decision',fantasy:'Fantasy planner',form:'Team form'}[tool];
    const detail=tool==='lock'?'Manual scenarios':tool==='form'?(D.history?todays().length+' game'+(todays().length===1?'':'s'):'No game log'):D.dv?'Position stats through '+dateText(D.positionDate):'No position stats';
-   $('facts').innerHTML=['NBA '+D.season,detail,'Eastern time'].join('<i></i>');
+   $('facts').innerHTML=[{court:'Defense by role',form:'Offense &amp; defense trends',lock:'Keep this score or wait?'}[tool]||'NBA '+D.season,detail,'Eastern time'].join('<i></i>');
    const alerts=[];
    if(nowET>dates.at(-1))alerts.push('Calendar expired. All dates shown are historical.');
    if(['court','fantasy'].includes(tool)&&D.history&&!E.model)alerts.push(paused);
@@ -633,6 +635,16 @@ function interact(e){
  if('allOff'in a){state.att='';render()}
 }
 function start(){
+ $('jumpPicks').addEventListener('click',()=>{
+   $('propWatch').focus({preventScroll:true});
+   $('propWatch').scrollIntoView({block:'start'});
+ });
+ $('propWatch').addEventListener('click',e=>{
+   if(e.target.closest('[data-pw-back]')){
+     $('jumpPicks').focus({preventScroll:true});
+     $('heading').scrollIntoView({block:'start'});
+   }
+ });
  document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=ico(i.dataset.icon));
  $('date').innerHTML=dates.map(d=>`<option value="${d}">${dateText(d,true)}</option>`).join('');
  $('attack').innerHTML=`<option value="">Any offense</option>`+league.map(t=>`<option value="${t}">${t} · ${nick(t)}</option>`).join('');

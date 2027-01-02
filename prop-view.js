@@ -13,19 +13,54 @@ function lineResults(values,entry){
     ${pwBar(p,'95% interval '+pwPct(mid-margin)+' – '+pwPct(mid+margin))}</div>`;
  }).join('')+'<p>Recent appearance rates, including ties in the denominator. Wilson intervals assume independent games. These are small samples, not calibrated future probabilities.</p>';
 }
+function propClock(){
+ return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date());
+}
+function propBadge(p,stamp=propClock()){
+ const unit=p.stat==='3PM'?'threes':pwSafe(p.stat);
+ const final={Win:['✓ Hit','hit'],Loss:['× Miss','miss'],Push:['= Push','push'],Void:['– Void','void']}[p.result];
+ const phase=p.at?liveGrades.phase(p):'';
+ const checked=!final&&phase?liveGrades.checked(p):'';
+ const scheduled=p.date+' '+p.tip>stamp;
+ const game=final?'Final · verified':phase==='live'?'● Live':phase==='checking'?'Final · verifying':phase==='stale'?'Status stale':scheduled?'Scheduled':'Status unavailable';
+ const [label,tone]=final||(!p.at?['Preview','wait']:phase==='checking'?['Verifying','push']:scheduled&&!phase?['Locked','wait']:['Pending','wait']);
+ return `<span class="pw-state"><span class="pw-phase ${!final&&phase==='live'?'on':''}">${game}</span><b class="pw-chip ${tone}">${label}</b></span>
+ ${checked?`<small>Scoreboard · ${checked}</small>`:''}<span class="pw-result"><strong>${final?(p.result==='Void'?'DNP':p.value+' '+unit):'Over '+p.line+' '+unit}</strong>
+ <span>${final?'Over '+p.line+' '+unit:'Projection '+p.x}</span></span>`;
+}
+function refreshPropBadges(){
+ const rows=liveGrades.view(D.propHistory||[]);
+ document.querySelectorAll('#propWatch [data-pick-at]').forEach(node=>{
+   const p=rows.find(r=>r.at===node.dataset.pickAt&&r.a===node.dataset.away&&r.date===node.dataset.day);
+   if(p){
+     const html=propBadge(p);
+     if(node.innerHTML!==html)node.innerHTML=html;
+   }
+ });
+}
+function propStatus(p){
+ return `<span class="pw-status" aria-live="polite" ${p.at?`data-pick-at="${p.at}" data-away="${p.a}" data-day="${p.date}"`:''}>${propBadge(p)}</span>`;
+}
+function lockedPick(rows,date,a,b){
+ const matches=rows.filter(p=>p.date===date&&p.a===a&&p.b===b&&p.cut<date&&p.at);
+ return matches.length===1?matches[0]:null;
+}
 function propReport(){
  const rows=liveGrades.view(D.propHistory||[]),played=rows.filter(p=>Number.isFinite(p.value)),r=D.propReplay;
  const mean=f=>played.reduce((s,p)=>s+f(p),0)/played.length;
- const counts=['Win','Loss','Push','Void','Ungraded'].map(k=>`<span><b>${rows.filter(p=>p.result===k).length}</b>${k}</span>`).join('');
+ const counts=['Win','Loss','Push','Void','Ungraded'].map(k=>`<span><b>${rows.filter(p=>p.result===k).length}</b>${({Win:'Hits',Loss:'Misses',Ungraded:'Pending'})[k]||k}</span>`).join('');
  const stats=[...new Set(played.map(p=>p.stat))].map(k=>{
    const a=played.filter(p=>p.stat===k),err=key=>(a.reduce((s,p)=>s+Math.abs(p.value-p[key]),0)/a.length).toFixed(2);
    return `<p>${pwSafe(k)} · n=${a.length} · average miss ${err('x')} vs ${err('base')} recent baseline</p>`;
  }).join('');
- return `<details class="pw-report"><summary>Prop report card · ${rows.length} saved · ${rows.filter(r=>r.live).length} live finals</summary>
- <p>First same-day watch saved before scheduled tip (ET). Daily results through ${D.boxDate}. Individual games are checked separately during game windows. This tab looks for published finals every two minutes. GitHub scheduling and ESPN corrections may delay results. Missing or conflicting boxes stay pending until verified. Over the model threshold wins, equal pushes. Confirmed DNPs void. Missing finals or player rows stay ungraded. History depends on the build cache.</p>
- <div aria-live="polite">${rows.filter(p=>p.live).map(p=>`<p><b>${pwSafe(p.a)} @ ${pwSafe(p.b)} · ${p.result}</b> · ${pwSafe(p.name)} · ${p.value??'DNP'} ${pwSafe(p.stat)} (over ${p.line})</p>`).join('')}</div><div class="pw-count">${counts}</div>
+ return `<details class="pw-report"><summary>Prop report card · ${rows.length} saved</summary>
+ <div class="pw-count">${counts}</div>
+ <div class="pw-history" tabindex="0" role="region" aria-label="Saved picks by date">${rows.slice().sort((a,b)=>b.date.localeCompare(a.date)||a.tip.localeCompare(b.tip)).map((p,i,list)=>`${list[i-1]?.date===p.date?'':'<b style="grid-column:1/-1">'+p.date+' · ET</b>'}<article><small>${p.a} @ ${p.b} · ${p.tip} ET</small><strong>${pwSafe(p.name)}</strong>${propStatus(p)}<small>v${pwSafe(p.version||'4.5')} · Saved ${pwSafe(p.at.slice(11,16))} UTC</small></article>`).join('')}</div>
+ <details><summary>Grading rules &amp; accuracy</summary>
+ <p>First pre-tip pick only. Above the line hits, equal pushes, DNP voids. Missing or conflicting boxes stay pending. Daily history through ${D.boxDate}.</p>
+ <p>Checks for published updates every two minutes. Game status may lag. Archive retention depends on the build cache.</p>
  ${played.length?`<p>Over rate · ${pwPct(mean(p=>Number(p.result==='Win')))} observed vs ${pwPct(mean(p=>p.expected))} from pre-tip recent rates, including pushes (n=${played.length}). Averages alone cannot establish calibration.</p>${stats}`:'<p>No graded appearances yet. Calibration unknown.</p>'}
- ${rows.length?`<details><summary>Saved picks &amp; results</summary>${rows.slice().reverse().map(p=>`<p>v${pwSafe(p.version||"4.5")} · ${pwSafe(p.at)} · ${pwSafe(p.a)} @ ${pwSafe(p.b)} · ${pwSafe(p.name)} over ${p.line} ${pwSafe(p.stat)} · ${p.value??'—'} · ${p.result}${p.live?' · Verified final':''}</p>`).join('')}</details>`:''}
+ </details>
  ${r?`<h3>Historical replay</h3><p>Dec 8, 2026 through ${r.through} · ${r.games} games · ${r.missed} unscored picks. Rebuilt before each day using the log’s position labels, without historical injury reports. Separate from saved picks.</p>
  <table><caption>Average miss · lower is better</caption><thead><tr><th>Stat</th><th>Played</th><th>Forecast</th><th>Last 10</th></tr></thead><tbody>${r.rows.map(([k,n,b,x])=>`<tr><th>${k}</th><td>${n}</td><td>${x}</td><td>${b}</td></tr>`).join('')}</tbody></table>`:''}</details>`;
 }
@@ -34,37 +69,46 @@ function renderProps(){
  const host=$('propWatch'),rows=D.props?.picks[state.date];
  host.hidden=!slate();
  if(host.hidden)return;
- const stamp=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date());
- const status=D.props?.status, safe=pwSafe;
+ const stamp=propClock(),status=D.props?.status,safe=pwSafe;
+ const saved=liveGrades.view(D.propHistory||[]);
  propFaces??=createRosterPortraits(host,D.playerForm?.portraits,logo,hue);
+ const feature=todays().map(([a,b])=>lockedPick(saved,state.date,a,b)).find(Boolean);
+ let count=0;
  const cards=gamesInView().map(game=>{
-   const [a,b,time]=game, p=rows?.[todays().indexOf(game)];
-   const title=a+' @ '+b;
-   if(!p)return '<div class="pw-pass"><b>'+title+'</b><p>'+(!rows?'Outside the forecast window or model unavailable.':'Pass · insufficient support after role, status and matchup checks.')+'</p></div>';
-   const [name,t,g,k,x,base,min,sd,allowed,league,actual,normal,n,m,gp,id,values]=p;
-   const def=t===a?b:a, role={G:'guards',F:'forwards',C:'centers'}[g];
+   const [a,b,time]=game,p=rows?.[todays().indexOf(game)],title=a+' @ '+b;
+   const locked=lockedPick(saved,state.date,a,b);
    const archived=state.date+' '+time<=stamp;
-   return `<details class="pw-game" ${state.game==='*'?'':'open'}>
-    <summary><small>${title} · ${time} ET${archived?' · Archive':''}</small>
-    <span class="pw-player">${propFaces.portrait({team:t,name})}<strong>${safe(name)} · ${t}</strong><b>Over ${Math.floor(x)} ${k}</b></span>
-    <span class="pw-metric">Projection ${x} · Last ${m} avg ${base} · ${min} min</span>
-    <span class="pw-link">Why this pick &amp; Line Explorer</span></summary>
-    <div><p>Started the last three. Recent standard deviation ${sd} ${k}. The projection uses season production, recent minutes and a capped matchup adjustment.</p>
-    <p>${def} allowed ${allowed} ${k} per game to all ${role} combined over ${gp} games, ${(100*(allowed/league-1)).toFixed(1)}% above the league average of ${league}.</p>
-    <p>Across ${def}’s last 8 verified games, opposing starting ${role} averaged <strong>${actual} vs ${normal}</strong> before facing them (${n} qualifying appearances of 20+ minutes, compared with each player’s previous 6–10 games).</p>
+   if(!locked&&(!p||archived))return `<div class="pw-pass"><b>${title} · ${time} ET</b><p>${archived?'No saved pre-tip pick':!rows?'Forecast unavailable':'Pass · insufficient support'}</p></div>`;
+   count++;
+   const pick=locked||{date:state.date,a,b,tip:time,name:p[0],team:p[1],stat:p[3],line:Math.floor(p[4]),x:p[4]};
+   const featured=locked&&feature===locked;
+   const head=`<article class="pw-game ${featured?'pw-feature':''}">
+    ${featured?'<div class="pw-kicker">Pick of the Day <small>First locked matchup</small></div>':''}
+    <small>${title} · ${pick.tip} ET</small>
+    <span class="pw-player">${propFaces.portrait({team:pick.team,name:pick.name})}<strong>${safe(pick.name)} · ${pick.team}</strong></span>
+    ${propStatus(pick)}`;
+   const note=`<small>${locked?'Locked '+safe(locked.at.slice(11,16))+' UTC · Projection '+locked.x+' · Prior avg '+locked.base:'Preview only'}</small>`;
+   if(!p||archived||locked&&(locked.id!==p[15]||locked.team!==p[1]||locked.stat!==p[3]||locked.name!==p[0]||locked.line!==Math.floor(p[4])))return head+note+'</article>';
+   const [name,t,g,k,x,base,min,sd,allowed,league,actual,normal,n,m,gp,id,values]=p;
+   const def=t===a?b:a,role={G:'guards',F:'forwards',C:'centers'}[g];
+   return head+`<details ${state.game==='*'?'':'open'}><summary class="pw-link">Matchup &amp; Line Explorer</summary>
+    <div>${note}
+    <div class="pw-steps"><span>Last ${m}<br><b>${base}</b></span><span>Minutes<br><b>${min}</b></span><span>Std. dev.<br><b>${sd}</b></span></div>
+    <p><b>${def} vs ${role} combined</b> · ${allowed} ${k} allowed per game vs ${league} league average (${Math.abs(100*(allowed/league-1)).toFixed(1)}% ${allowed<league?'below':'above'}, ${gp} games).</p>
+    <p><b>Per starter</b> · ${actual} vs ${normal} usual ${k}. Last 8 games, ${n} starts of 20+ minutes vs each player’s prior 6–10 games.</p>
     <div class="pw-chart" aria-label="Last ${m} games, oldest first">${values.map(v=>`<span><i style="height:${36*v/Math.max(...values,1)}px"></i>${v}</span>`).join('')}</div>
     ${injuryPanel(p,archived)}
     ${thresholds(k,x,values)}
     ${privateOptions(state.date,a,b,p,archived)}
     <label>Line Explorer · ${k}<input type="number" min="0" max="200" step="0.5" inputmode="decimal" placeholder="Your line" data-pw="${todays().indexOf(game)}"></label>
     <div aria-live="polite">Enter a line to compare nearby totals.</div></div>
-   </details>`;
+   </details></article>`;
  }).join('');
- const count=gamesInView().filter(game=>rows?.[todays().indexOf(game)]).length;
- host.innerHTML=`<details class="pw-main" ${state.game==='*'?'':'open'}><summary><span>Player prop watch</span> <b>${count} of ${gamesInView().length} games</b></summary>
- <p>Experimental · Over thresholds use the projection rounded down. Model benchmarks only. No proven edge. Stats through ${D.boxDate}.</p>
- <p>${status?'Excluded listed players · ESPN '+safe(status)+' injury snapshot.':'Injury report unavailable.'} ${D.props?.fresh&&Date.now()-Date.parse(status)<21600000?'':'Stale or unknown availability. '}Confirm starters before tip.</p>
- <div class="pw-grid">${cards||'No games scheduled.'}</div></details>${propReport()}${privateRecord()}`;
+ host.innerHTML=`<div class="pw-main"><div class="pw-heading">Player prop watch <button type="button" data-pw-back>Filters ↑</button><small>${count} of ${gamesInView().length} games · ${state.date}</small></div>
+ <div class="pw-grid">${cards||'No games scheduled.'}</div>
+ <details class="pw-info"><summary>Model &amp; availability · stats through ${D.boxDate}</summary>
+ <p>Experimental model lines use the projection rounded down. No proven edge. Live labels reflect the last scoreboard check, up to 20 minutes ago.</p>
+ <p>${status?'Excluded listed players · ESPN '+safe(status)+' injury snapshot.':'Injury report unavailable.'} ${D.props?.fresh&&Date.now()-Date.parse(status)<21600000?'':'Stale or unknown availability. '}Confirm starters before tip.</p></details></div>${propReport()}${privateRecord()}`;
  host.oninput=({target})=>{
    if(target.dataset.pw===undefined)return;
    target.parentElement.nextElementSibling.innerHTML=lineResults(rows[target.dataset.pw][16],target.value);

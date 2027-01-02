@@ -82,3 +82,44 @@ test('the original pre-tip records from both editions survive cache loss, re-cap
  assert.equal(JSON.stringify(again),before);
  assert.equal(JSON.stringify(withSeed()),before);
 });
+
+function statusUI(){
+ return runInNewContext(readFileSync('live-grades.js','utf8')+'\n'+readFileSync('prop-view.js','utf8')+'\n;({liveGrades,propBadge,lockedPick})');
+}
+const savedProp=Object.values(withSeed())[0];
+const pending={...savedProp,result:'Ungraded'};
+const statusKey=[pending.date,pending.a,pending.b,pending.at,pending.id,pending.stat,pending.line].join('/');
+test('scheduled, unavailable, live, stale and verifying are distinct from pick results',()=>{
+ for(const [state,age,label] of [['live',0,'● Live'],['checking',0,'Final · verifying'],['live',26,'Status stale']]){
+   const {liveGrades,propBadge}=statusUI();
+   assert.match(propBadge(pending,'2026-12-31 10:00'),/Scheduled/);
+   assert.match(propBadge(pending,'2026-12-31 14:00'),/Status unavailable/);
+   liveGrades.accept({_games:{[statusKey]:{id:'9',state,checked:Date.now()-60000*age}}},[pending]);
+   const badge=propBadge(pending,'2026-12-31 14:00');
+   assert.ok(badge.includes(label));
+   assert.doesNotMatch(badge,/✓ Hit|× Miss|= Push|Void/);
+ }
+});
+test('verified badges compare the original line, handle DNP and never cross identities',()=>{
+ for(const [value,label] of [[2,'✓ Hit'],[1,'= Push'],[0,'× Miss'],[null,'– Void']]){
+   const {liveGrades,propBadge,lockedPick}=statusUI();
+   const payload={[statusKey]:{id:'9',value,checked:Date.now()}};
+   liveGrades.accept(payload,[pending]);
+   const [p]=liveGrades.view([pending]);
+   assert.ok(propBadge(p).includes(label));
+   assert.match(propBadge(p),/Over 1 STL/);
+   for(const edit of [{id:5},{b:'DET'},{line:4},{stat:'PTS'},{at:'2026-12-31T16:00Z'}])assert.equal(liveGrades.view([{...pending,...edit}])[0].result,'Ungraded');
+   assert.equal(lockedPick([p,p],p.date,p.a,p.b),null);
+   assert.equal(lockedPick([p],p.date,p.b,p.a),null);
+ }
+});
+test('wrong event IDs, older corrections and malformed signals cannot replace a verified result',()=>{
+ const {liveGrades}=statusUI(),now=Date.now();
+ liveGrades.accept({_games:{[statusKey]:{id:'9',state:'live',checked:now}}},[pending]);
+ for(const edit of [{id:'8'},{checked:now-1},{value:-1},{checked:now+90000}]){
+   liveGrades.accept({[statusKey]:{id:'9',checked:now,value:2,...edit}},[pending]);
+   assert.equal(liveGrades.view([pending])[0].result,'Ungraded');
+ }
+ for(const checked of [now,now-1000])liveGrades.accept({[statusKey]:{id:'9',checked,value:checked===now?0:4}},[pending]);
+ assert.equal(liveGrades.view([pending])[0].result,'Loss');
+});

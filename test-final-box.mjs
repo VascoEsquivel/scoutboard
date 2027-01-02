@@ -512,3 +512,28 @@ test('restored verified results remain tied to the same immutable pick, includin
  assert.equal(next.view([{...rows[0],line:5}])[0].result,'Ungraded');
  assert.deepEqual(next.snapshot(),saved);
 });
+
+test('game phase requires matching scoreboard sides and explicit completion flags',async()=>{
+ for(const phase of ['STATUS_IN_PROGRESS','STATUS_HALFTIME','STATUS_END_PERIOD','STATUS_FINAL']){
+   const {event,body,tracker,rows}=slateFixture();
+   for(const v of [event,event.competitions[0]])v.status.type={name:phase,completed:phase==='STATUS_FINAL'};
+   body.header.id='wrong';
+   await tracker.tick(rows,after);
+   assert.equal(Object.values(tracker.states)[0].state,phase==='STATUS_FINAL'?'checking':'live');
+   assert.equal(tracker.view(rows)[0].result,'Ungraded');
+ }
+ const {event,tracker,rows}=slateFixture();
+ event.competitions[0].competitors[0].team.abbreviation='NYK';
+ await tracker.tick(rows,after);
+ assert.deepEqual(Object.values(tracker.states).map(s=>s.id),['888']);
+});
+
+test('a live game ID cannot be replaced by a different final across runs',async()=>{
+ const {rows,event,body}=slateFixture();
+ const p=rows[0],k=[p.date,p.a,p.b,p.at,p.id,p.stat,p.line].join('/');
+ const board=live.tracker(async url=>url.includes('scoreboard')?{events:[event]}:body,{_games:{[k]:{id:'998',state:'live',checked:after-300000}}});
+ board.restore(rows);
+ await board.tick(rows,after);
+ assert.equal(board.view(rows)[0].result,'Ungraded');
+ assert.deepEqual(board.snapshot(),{});
+});

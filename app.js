@@ -635,6 +635,7 @@ function interact(e){
  if('allOff'in a){state.att='';render()}
 }
 function start(){
+ $('nfl-link')?.addEventListener('click',()=>{try{sessionStorage.setItem('scoutboard.return',location.hash)}catch{}});
  $('jumpPicks').addEventListener('click',()=>{
    $('propWatch').focus({preventScroll:true});
    $('propWatch').scrollIntoView({block:'start'});

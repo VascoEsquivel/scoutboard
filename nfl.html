@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10141d">
+<title>Scoutboard · NFL matchups</title>
+<link rel="stylesheet" href="nfl.css?v=470">
+<style>
+body{background:#0e1219;color:#f7f8fa;font:1rem/1.45 system-ui,sans-serif;margin:0}
+header,footer{max-width:1132px;margin:auto;padding:14px 16px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+header strong{font-size:clamp(1.25rem,4vw,1.65rem);letter-spacing:-.06em;font-weight:900;font-style:italic}
+header strong i{color:#ff834b}
+header div{display:flex;gap:4px;background:#1a202c;padding:4px;border-radius:12px}
+header a{display:grid;place-items:center;min-height:44px;min-width:58px;text-decoration:none;color:#d9dfeb;font-weight:750}
+header a[aria-current]{background:#ff844d;color:#181315;border-radius:9px}
+footer{color:#aebacd;font-size:.87rem;padding-bottom:40px}footer a{color:#81e7c9}
+#nf-alert:not(:empty){max-width:1090px;margin:auto;padding:15px;background:#392d19;color:#ffeabe}
+</style>
+</head>
+<body>
+<header><strong><i>▰</i> Scoutboard</strong><div role="navigation" aria-label="Sport"><a href="./index.html" id="nba-return">NBA</a><a href="nfl.html" aria-current="page">NFL</a></div></header>
+<div id="nf-alert" role="status"></div>
+<main id="nfl" aria-label="NFL matchup center"><p>Loading NFL matchups…</p></main>
+<footer>2026 NFL season · Model benchmarks only. Data from ESPN final boxes and
+<a href="https://github.com/nflverse/nflverse-data">nflverse</a> (players, weekly stats and Lee Sharpe’s schedules,
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), matched and transformed by Scoutboard.
+No affiliation or endorsement. Player projections use prior rounds, with at least a day after kickoff.
+Missing stats are excluded. Availability can change before kickoff.</footer>
+<script src="nfl-ui.js?v=470"></script>
+<script src="nfl-page.js?v=470"></script>
+</body></html>

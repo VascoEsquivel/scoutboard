@@ -1,7 +1,7 @@
 name: Scoutboard individual finals
 on:
   schedule:
-    - cron: '6,16,26,36,46,56 0-7,17-23 * * *'
+    - cron: '6,16,26,36,46,56 0-7,13-23 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     outputs:
-      changed: ${{ steps.grade.outputs.changed }}
+      changed: ${{ steps.grade.outputs.changed == 'true' || steps.football.outputs.changed == 'true' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,8 +33,11 @@ jobs:
       - id: grade
         if: steps.edition.outputs.cache-matched-key != ''
         run: node refresh-finals.mjs --fast
+      - id: football
+        if: steps.edition.outputs.cache-matched-key != ''
+        run: node refresh-nfl.mjs --fast || node nfl-fallback.mjs --fast
       - uses: actions/upload-pages-artifact@v5
-        if: steps.grade.outputs.changed == 'true'
+        if: steps.grade.outputs.changed == 'true' || steps.football.outputs.changed == 'true'
         with:
           path: public
   deploy:

@@ -64,6 +64,15 @@ jobs:
           mkdir public
           cp index.html version.json public/
           node refresh-finals.mjs
+      - uses: actions/cache@v6
+        with:
+          path: .nfl
+          key: nfl-2026-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nfl-2026-v1-
+      - name: Verify NFL schedule and boxes independently
+        run: |
+          cp nfl.html nfl.css nfl-ui.js nfl-page.js nfl.json nfl-live.json public/
+          timeout 460 node refresh-nfl.mjs || node nfl-fallback.mjs
       - uses: actions/cache/save@v6
         with:
           path: public

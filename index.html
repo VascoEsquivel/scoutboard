@@ -2467,6 +2467,10 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
  .bar .top nav button[aria-pressed=true]{border-radius:8px;background:#ff793c17}
  #propWatch,#heading{scroll-margin-top:12px}
 }
+.sport{display:inline-flex;border-radius:12px;padding:4px;background:#1a202c;margin-top:16px;gap:4px}
+.sport a{display:grid;place-items:center;min-width:58px;min-height:44px;color:#d9dfeb;text-decoration:none;font-weight:750;border-radius:9px}
+.sport a[aria-current]{background:#ff844d;color:#181315}
+.sport a:focus-visible,.sport a:hover{outline:2px solid var(--mint)}
 </style>
 </head>
 <body>
@@ -2477,7 +2481,7 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
    <svg width="40" height="40" viewBox="0 0 44 44" aria-hidden="true"><defs><clipPath id="disk"><circle cx="22" cy="22" r="20.4"/></clipPath></defs><g clip-path="url(#disk)" transform="rotate(-33 22 22)"><circle cx="22" cy="22" r="20.4" fill="#ff7139"/><g stroke="#0d0f13" stroke-width="2.8" fill="none"><path d="M22 0v44M0 22h44M7 4c14 9 14 27 0 36M37 4C23 13 23 31 37 40"/></g></g></svg>
    <span>Scoutboard</span>
   </a>
-  <button id="release" type="button" title="Release notes and update check" aria-label="Scoutboard version 4.6.2. Check for updates">v4.6.2</button>
+  <button id="release" type="button" title="Release notes and update check" aria-label="Scoutboard version 4.7.0. Check for updates">v4.7.0</button>
   </div>
   <nav aria-label="Main navigation">
    <button data-scope="slate" aria-label="Matchups"><i data-icon="grid"></i><span class="nav-full">Matchups</span><span class="nav-short">Games</span></button>
@@ -2495,6 +2499,7 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
  </div>
 </header>
 <main class="wrap">
+ <div class="sport" role="navigation" aria-label="Sport"><a aria-current="page" href="./index.html">NBA</a><a href="nfl.html" id="nfl-link">NFL</a></div>
  <section class="intro">
   <div><h1 id="heading">Daily matchups</h1><div class="facts" id="facts"></div></div>
   <div class="calendar" id="calendar">
@@ -2547,10 +2552,10 @@ body{background:radial-gradient(ellipse 68% 460px at 16% -60px,#222c403f,transpa
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <div class="drawerbar"><span>Release notes</span><button class="x" data-close aria-label="Close release notes"><i data-icon="close"></i></button></div>
  <div class="release-body">
-  <h2 id="versionTitle">Scoutboard <em>v4.6.2</em></h2>
+  <h2 id="versionTitle">Scoutboard <em>v4.7.0</em></h2>
   <div id="releaseStatus" role="status" aria-live="polite"></div>
   <a id="latestRelease" href="https://vascoesquivel.github.io/scoutboard/" hidden>Open latest version</a>
-  <h3>What’s new</h3><p>Pick of the Day and game cards show separate game and pick statuses, plus verified totals against the original line. Ratings still use complete days.</p><p>Player prop watch adds teammate and opponent availability splits, plus stat thresholds in Line Explorer. Historical splits are descriptive.</p>
+  <h3>What’s new</h3><p>Switch to NFL for the 2026 schedule, weekly projections, matchup evidence and a separate pre-kick report card.</p><p>Pick of the Day and game cards show separate game and pick statuses, plus verified totals against the original line. Ratings still use complete days.</p><p>Player prop watch adds teammate and opponent availability splits, plus stat thresholds in Line Explorer. Historical splits are descriptive.</p>
   <p>Team form opens with offensive, defensive and net ratings for both teams. Compare the full season with the last 10 or 5 games. League ranks lets you sort all 30 teams by any rating. Box scores keeps the original stat comparisons and matchup labels.</p>
   <h3>Data coverage</h3>
   <div id="editionInfo"></div>
@@ -2691,7 +2696,7 @@ function createScoutEngine(DATA, model = null) {
   return {value, rank, mean, recommend, group, split, model, worth};
 }
 
-const VERSION='4.6.2';
+const VERSION='4.7.0';
 // The page's half of the opponent-adjusted ratings. The build (ratings.mjs) stores one
 // set each for guards (G), forwards (F) and centers (C) in DATA.model. When that is missing
 // or damaged this returns null, and every view follows the rank and gap rules in engine.js.
@@ -6727,6 +6732,7 @@ function interact(e){
  if('allOff'in a){state.att='';render()}
 }
 function start(){
+ $('nfl-link')?.addEventListener('click',()=>{try{sessionStorage.setItem('scoutboard.return',location.hash)}catch{}});
  $('jumpPicks').addEventListener('click',()=>{
    $('propWatch').focus({preventScroll:true});
    $('propWatch').scrollIntoView({block:'start'});

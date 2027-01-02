@@ -86,3 +86,7 @@
  .bar .top nav button[aria-pressed=true]{border-radius:8px;background:#ff793c17}
  #propWatch,#heading{scroll-margin-top:12px}
 }
+.sport{display:inline-flex;border-radius:12px;padding:4px;background:#1a202c;margin-top:16px;gap:4px}
+.sport a{display:grid;place-items:center;min-width:58px;min-height:44px;color:#d9dfeb;text-decoration:none;font-weight:750;border-radius:9px}
+.sport a[aria-current]{background:#ff844d;color:#181315}
+.sport a:focus-visible,.sport a:hover{outline:2px solid var(--mint)}
